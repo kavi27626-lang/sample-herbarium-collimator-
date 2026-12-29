@@ -108,6 +108,7 @@ class Game {
     this.particles = [];
     this.orbTimer = 0.5;
     this.hazardTimer = 0.9;
+    this.elapsedTime = 0;
     this.alignCelebrated = false;
     this.collimator.setupLevel(startingLevel);
     this.player.reset(130, this.height * 0.48);
@@ -256,6 +257,7 @@ class Game {
     // Update player & collimator nodes
     this.player.update(dt, this.input, this.width, this.height);
     this.collimator.update(dt);
+    this.updateHUD();
 
     // Difficulty scales with starting level + blossoms gathered
     this.level = (this.baseLevel || 1) + Math.floor(this.score / 100);
@@ -355,11 +357,36 @@ class Game {
     }
   }
 
+  formatTime(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const mins = String(Math.floor(total / 60)).padStart(2, "0");
+    const secs = String(total % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+
   updateHUD() {
     this.ui.score.textContent = String(this.score);
     this.ui.highScore.textContent = String(this.highScore);
     this.ui.lives.textContent = String(this.lives);
     this.ui.level.textContent = String(this.level);
+
+    if (this.ui.timer) {
+      this.ui.timer.textContent = this.formatTime(this.elapsedTime);
+    }
+
+    const aligned = this.collimator ? this.collimator.alignedCount : 0;
+    const total = this.collimator ? this.collimator.nodes.length : 0;
+    const pct = total > 0 ? Math.round((aligned / total) * 100) : 0;
+
+    if (this.ui.objective) {
+      this.ui.objective.textContent =
+        this.collimator && this.collimator.allAligned
+          ? "Complete! Rays Aligned"
+          : `${aligned} / ${total} Nodes Aligned`;
+    }
+    if (this.ui.progressFill) {
+      this.ui.progressFill.style.width = `${pct}%`;
+    }
   }
 
   render() {

@@ -10,21 +10,29 @@
   <div class="game-shell">
     <header class="hud" aria-label="Game status">
       <div class="hud-item">
-        <span class="hud-label">Blossoms</span>
-        <span id="score" class="hud-value">0</span>
+        <span class="hud-label">Level</span>
+        <span id="level" class="hud-value">1</span>
       </div>
       <div class="hud-item">
-        <span class="hud-label">Best</span>
-        <span id="high-score" class="hud-value">0</span>
+        <span class="hud-label">Timer</span>
+        <span id="timer" class="hud-value">00:00</span>
+      </div>
+      <div class="hud-item hud-objective">
+        <span class="hud-label">Objective</span>
+        <span id="objective" class="hud-value hud-value-sm">0 / 2 Aligned</span>
+        <div class="progress-track" aria-hidden="true">
+          <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Score</span>
+        <span id="score" class="hud-value">0</span>
       </div>
       <div class="hud-item">
         <span class="hud-label">Hearts</span>
         <span id="lives" class="hud-value">3</span>
       </div>
-      <div class="hud-item">
-        <span class="hud-label">Garden</span>
-        <span id="level" class="hud-value">1</span>
-      </div>
+      <span id="high-score" hidden>0</span>
     </header>
 
     <main class="canvas-wrapper">
@@ -114,6 +122,14 @@
         </div>
       </section>
     </main>
+
+    <footer class="hud-instructions" aria-label="Controls">
+      <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span>
+      <span><kbd>Tab</kbd> Select Node</span>
+      <span><kbd>Drag</kbd> / <kbd>IJKL</kbd> Slide on Rails</span>
+      <span><kbd>Click</kbd> / <kbd>E</kbd><kbd>Q</kbd> Rotate</span>
+      <span><kbd>P</kbd> Pause</span>
+    </footer>
   </div>
 
   <!-- Game scripts loaded in dependency order -->
