@@ -1,5 +1,5 @@
 /**
- * Represents the player ship/orb controlled by the user.
+ * Represents the player's winged botanical sprite inside the conservatory.
  */
 class Player {
   constructor(x, y) {
@@ -9,6 +9,7 @@ class Player {
     this.speed = CONFIG.PLAYER.SPEED;
     this.invulnerableTimer = 0;
     this.tilt = 0;
+    this.wingPhase = 0;
   }
 
   reset(x, y) {
@@ -16,6 +17,7 @@ class Player {
     this.y = y;
     this.invulnerableTimer = 0;
     this.tilt = 0;
+    this.wingPhase = 0;
   }
 
   setInvulnerable(duration = CONFIG.PLAYER.INVULNERABLE_TIME) {
@@ -31,12 +33,15 @@ class Player {
 
     this.x += move.x * this.speed * dt;
     this.y += move.y * this.speed * dt;
-    this.tilt = move.y * 0.25;
+    this.tilt = move.y * 0.22;
+    this.wingPhase += dt * 14;
 
-    // Keep player inside the canvas boundaries
-    const margin = this.radius + 8;
-    this.x = Math.max(margin, Math.min(boundsWidth - margin, this.x));
-    this.y = Math.max(margin, Math.min(boundsHeight - margin, this.y));
+    // Keep player above the flower beds and inside the glass walls
+    const marginX = this.radius + 18;
+    const marginTop = this.radius + 26;
+    const marginBottom = this.radius + 64;
+    this.x = Math.max(marginX, Math.min(boundsWidth - marginX, this.x));
+    this.y = Math.max(marginTop, Math.min(boundsHeight - marginBottom, this.y));
 
     if (this.invulnerableTimer > 0) {
       this.invulnerableTimer = Math.max(0, this.invulnerableTimer - dt);
@@ -48,31 +53,48 @@ class Player {
     ctx.translate(this.x, this.y);
     ctx.rotate(this.tilt);
 
-    // Blink briefly while invulnerable
     if (this.isInvulnerable && Math.floor(this.invulnerableTimer * 12) % 2 === 0) {
-      ctx.globalAlpha = 0.4;
+      ctx.globalAlpha = 0.45;
     }
 
-    // Soft glow
-    ctx.shadowColor = CONFIG.PLAYER.COLOR;
-    ctx.shadowBlur = 18;
+    const flap = Math.sin(this.wingPhase) * 0.35;
 
-    // Sleek triangular ship
+    // Translucent fairy wings
+    ctx.save();
+    ctx.shadowColor = "#6ee7b7";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = CONFIG.PLAYER.WING_COLOR;
+
+    // Upper wing
     ctx.beginPath();
-    ctx.moveTo(this.radius + 4, 0);
-    ctx.lineTo(-this.radius, -this.radius * 0.8);
-    ctx.lineTo(-this.radius * 0.55, 0);
-    ctx.lineTo(-this.radius, this.radius * 0.8);
-    ctx.closePath();
+    ctx.ellipse(-8, -12, 16, 8 + flap * 4, -0.55 - flap * 0.4, 0, Math.PI * 2);
+    ctx.fill();
 
+    // Lower wing
+    ctx.beginPath();
+    ctx.ellipse(-10, 10, 12, 6 + flap * 3, 0.55 + flap * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Warm golden aura & body
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * 0.62, 0, Math.PI * 2);
     ctx.fillStyle = CONFIG.PLAYER.COLOR;
     ctx.fill();
 
-    // Inner core highlight
+    // Cream inner lantern core
     ctx.shadowBlur = 0;
     ctx.beginPath();
-    ctx.arc(2, 0, this.radius * 0.28, 0, Math.PI * 2);
-    ctx.fillStyle = "#e0f2fe";
+    ctx.arc(2, -1, this.radius * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "#fffbeb";
+    ctx.fill();
+
+    // Tiny emerald leaf crown
+    ctx.fillStyle = "#10b981";
+    ctx.beginPath();
+    ctx.ellipse(-2, -12, 6, 3, -0.4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

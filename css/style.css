@@ -7,15 +7,14 @@
 }
 
 :root {
-  --bg-page: #0b1020;
-  --bg-panel: #121933;
-  --border-subtle: rgba(148, 163, 184, 0.22);
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --accent: #38bdf8;
-  --accent-hover: #0ea5e9;
-  --danger: #fb7185;
-  --radius: 14px;
+  --bg-deep: #0e2422;
+  --bg-panel: rgba(18, 46, 42, 0.78);
+  --border-glass: rgba(167, 243, 208, 0.32);
+  --text-main: #fefce8;
+  --text-muted: #a7f3d0;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --radius: 16px;
 }
 
 html,
@@ -25,7 +24,7 @@ body {
 
 body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: radial-gradient(circle at top, #172244 0%, var(--bg-page) 60%);
+  background: radial-gradient(circle at top, #1f4d45 0%, #0e2422 55%, #071514 100%);
   color: var(--text-main);
   display: flex;
   align-items: center;
@@ -47,8 +46,10 @@ body {
   gap: 12px;
   padding: 12px 18px;
   background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-glass);
   border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 }
 
 .hud-item {
@@ -59,7 +60,7 @@ body {
 
 .hud-label {
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -68,17 +69,20 @@ body {
   font-size: 1.35rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: #fef08a;
 }
 
 .canvas-wrapper {
   position: relative;
   width: 100%;
   aspect-ratio: 900 / 540;
-  background: #070b17;
-  border: 1px solid var(--border-subtle);
+  background: #13312e;
+  border: 2px solid var(--border-glass);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 0 30px rgba(167, 243, 208, 0.15);
 }
 
 #game-canvas {
@@ -97,11 +101,11 @@ body {
   gap: 16px;
   padding: 24px;
   text-align: center;
-  background: rgba(7, 11, 23, 0.78);
-  backdrop-filter: blur(4px);
+  background: rgba(11, 32, 29, 0.62);
+  backdrop-filter: blur(5px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.25s ease;
 }
 
 .overlay.visible {
@@ -110,14 +114,19 @@ body {
 }
 
 .title {
-  font-size: clamp(1.8rem, 4vw, 2.75rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 4.4vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fef3c7;
+  text-shadow: 0 4px 18px rgba(16, 185, 129, 0.45);
 }
 
 .subtitle {
+  max-width: 480px;
   font-size: 1rem;
-  color: var(--text-muted);
+  line-height: 1.5;
+  color: #d1fae5;
 }
 
 .controls-hint {
@@ -131,23 +140,23 @@ body {
 
 kbd {
   display: inline-block;
-  padding: 2px 7px;
+  padding: 2px 8px;
   font-size: 0.8rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--text-main);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid var(--border-subtle);
+  color: #fef9c3;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--border-glass);
   border-radius: 6px;
 }
 
 .btn {
-  padding: 11px 28px;
+  padding: 12px 30px;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.15s ease;
+  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn:active {
@@ -155,10 +164,12 @@ kbd {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: #04101e;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: #1f1300;
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35);
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
+  background: linear-gradient(135deg, #fde68a 0%, #fbbf24 100%);
+  box-shadow: 0 10px 26px rgba(251, 191, 36, 0.45);
 }
