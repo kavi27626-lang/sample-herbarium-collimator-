@@ -246,6 +246,7 @@ class Game {
 
     this.drawSkyAndSunbeams(ctx);
     this.drawGlassWalls(ctx);
+    this.drawBotanicalLabInterior(ctx);
     this.drawHangingDecorations(ctx);
     this.drawMotes(ctx);
     this.drawBackgroundFoliage(ctx);
@@ -256,9 +257,169 @@ class Game {
     this.player.draw(ctx);
     for (const particle of this.particles) particle.draw(ctx);
 
-    // Foreground pots, flowers, and warm glass frame
+    // Foreground pots, flowers, glass reflections, and warm frame
     this.drawConservatoryFloorAndPlants(ctx);
+    this.drawGlassReflections(ctx);
     this.drawFrameHighlight(ctx);
+  }
+
+  drawBotanicalLabInterior(ctx) {
+    const w = this.width;
+    const floorY = this.height - 52;
+    const benchY = floorY - 72;
+
+    ctx.save();
+
+    // Wooden wall shelving on left & right sides
+    ctx.fillStyle = "rgba(92, 58, 33, 0.72)";
+    ctx.fillRect(28, 220, 175, 10);
+    ctx.fillRect(w - 203, 220, 175, 10);
+
+    // Small glass specimen jars on upper shelves
+    const jarColors = ["#4ade80", "#f472b6", "#fbbf24", "#38bdf8", "#c084fc"];
+    for (let i = 0; i < 4; i += 1) {
+      this.drawSpecimenJar(ctx, 48 + i * 40, 220, jarColors[i % jarColors.length]);
+      this.drawSpecimenJar(ctx, w - 183 + i * 40, 220, jarColors[(i + 2) % jarColors.length]);
+    }
+
+    // Long wooden botanical workbench along the back
+    ctx.fillStyle = "rgba(74, 46, 26, 0.8)";
+    ctx.fillRect(140, benchY, w - 280, 14);
+    ctx.fillStyle = "rgba(56, 33, 18, 0.72)";
+    ctx.fillRect(160, benchY + 14, 14, floorY - (benchY + 14));
+    ctx.fillRect(w - 174, benchY + 14, 14, floorY - (benchY + 14));
+
+    // Brass microscope on left side of bench
+    ctx.save();
+    ctx.translate(215, benchY);
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(-16, -6, 32, 6);
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, -18, 12, Math.PI * 0.4, Math.PI * 1.65, false);
+    ctx.stroke();
+    ctx.fillStyle = "#f59e0b";
+    ctx.save();
+    ctx.translate(6, -28);
+    ctx.rotate(-0.45);
+    ctx.fillRect(-4, -18, 8, 22);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-5, -22, 10, 4);
+    ctx.restore();
+    ctx.restore();
+
+    // Bubbling Erlenmeyer flasks in center of bench
+    const pulse = Math.sin(this.elapsedTime * 3) * 2;
+    this.drawFlask(ctx, 355, benchY, "#34d399", pulse);
+    this.drawFlask(ctx, 405, benchY, "#fbbf24", -pulse);
+    this.drawFlask(ctx, 455, benchY, "#f472b6", pulse * 0.8);
+
+    // Test tube rack on right side of bench
+    const rackX = 565;
+    ctx.fillStyle = "#92400e";
+    ctx.fillRect(rackX, benchY - 26, 68, 4);
+    ctx.fillRect(rackX, benchY - 6, 68, 6);
+    const tubeColors = ["#38bdf8", "#a7f3d0", "#c084fc", "#fb923c"];
+    for (let i = 0; i < 4; i += 1) {
+      const tx = rackX + 10 + i * 16;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.fillRect(tx, benchY - 38, 8, 32);
+      ctx.fillStyle = tubeColors[i];
+      ctx.fillRect(tx + 1, benchY - 20 - (i % 2) * 5, 6, 14 + (i % 2) * 5);
+    }
+
+    // Stacked herbarium journals
+    ctx.fillStyle = "#7c2d12";
+    ctx.fillRect(675, benchY - 10, 46, 10);
+    ctx.fillStyle = "#166534";
+    ctx.fillRect(680, benchY - 19, 40, 9);
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(682, benchY - 17, 36, 2);
+
+    ctx.restore();
+  }
+
+  drawSpecimenJar(ctx, x, shelfY, color) {
+    ctx.save();
+    ctx.fillStyle = "rgba(226, 252, 245, 0.28)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x, shelfY - 30, 18, 28, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cork lid
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(x + 2, shelfY - 34, 14, 5);
+
+    // Botanical sample inside
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x + 9, shelfY - 14, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawFlask(ctx, x, benchY, liquidColor, bubbleOffset) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x - 6, benchY - 38);
+    ctx.lineTo(x + 6, benchY - 38);
+    ctx.lineTo(x + 6, benchY - 24);
+    ctx.lineTo(x + 18, benchY - 2);
+    ctx.lineTo(x - 18, benchY - 2);
+    ctx.lineTo(x - 6, benchY - 24);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(224, 242, 254, 0.24)";
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
+    ctx.stroke();
+
+    // Glowing liquid fill
+    ctx.fillStyle = liquidColor;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, benchY - 15);
+    ctx.lineTo(x + 10, benchY - 15);
+    ctx.lineTo(x + 16, benchY - 3);
+    ctx.lineTo(x - 16, benchY - 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rising tiny bubble
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = "#fffbeb";
+    ctx.beginPath();
+    ctx.arc(x + (bubbleOffset > 0 ? 3 : -3), benchY - 22 - Math.abs(bubbleOffset), 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawGlassReflections(ctx) {
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = "#e0f2fe";
+
+    // Subtle slanted specular reflections across the entire glasshouse window
+    ctx.beginPath();
+    ctx.moveTo(110, 0);
+    ctx.lineTo(155, 0);
+    ctx.lineTo(45, this.height);
+    ctx.lineTo(0, this.height);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(580, 0);
+    ctx.lineTo(615, 0);
+    ctx.lineTo(490, this.height);
+    ctx.lineTo(455, this.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   drawSkyAndSunbeams(ctx) {
