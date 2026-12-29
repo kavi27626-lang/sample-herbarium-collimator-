@@ -1,5 +1,5 @@
 /**
- * Application entry point: wires up the canvas, UI elements, and Game instance.
+ * Application entry point: wires up the canvas, UI overlays, and every button.
  */
 document.addEventListener("DOMContentLoaded", () => {
   const canvas = document.getElementById("game-canvas");
@@ -11,13 +11,35 @@ document.addEventListener("DOMContentLoaded", () => {
     level: document.getElementById("level"),
     finalScore: document.getElementById("final-score"),
     startOverlay: document.getElementById("start-overlay"),
+    howtoOverlay: document.getElementById("howto-overlay"),
+    levelOverlay: document.getElementById("level-overlay"),
     pauseOverlay: document.getElementById("pause-overlay"),
     gameOverOverlay: document.getElementById("gameover-overlay"),
   };
 
   const game = new Game(canvas, ui);
 
-  document.getElementById("start-btn").addEventListener("click", () => game.start());
-  document.getElementById("restart-btn").addEventListener("click", () => game.start());
+  // Main menu buttons
+  document.getElementById("start-btn").addEventListener("click", () => game.start(1));
+  document.getElementById("how-to-play-btn").addEventListener("click", () => game.openHowToPlay());
+  document.getElementById("level-select-btn").addEventListener("click", () => game.openLevelSelect());
+
+  // How to Play buttons
+  document.getElementById("howto-play-btn").addEventListener("click", () => game.start(1));
+  document.getElementById("howto-back-btn").addEventListener("click", () => game.openMenu());
+
+  // Level Selection buttons
+  document.querySelectorAll(".level-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const level = parseInt(card.dataset.level, 10) || 1;
+      game.start(level);
+    });
+  });
+  document.getElementById("level-back-btn").addEventListener("click", () => game.openMenu());
+
+  // Pause & Game Over buttons
   document.getElementById("resume-btn").addEventListener("click", () => game.togglePause());
+  document.getElementById("pause-menu-btn").addEventListener("click", () => game.openMenu());
+  document.getElementById("restart-btn").addEventListener("click", () => game.start(game.baseLevel || 1));
+  document.getElementById("gameover-menu-btn").addEventListener("click", () => game.openMenu());
 });

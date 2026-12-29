@@ -32,28 +32,86 @@
         Your browser does not support the HTML5 canvas element.
       </canvas>
 
-      <!-- Start Overlay -->
+      <!-- Main Menu Overlay -->
       <section id="start-overlay" class="overlay visible" aria-live="polite">
+        <span class="menu-badge">Botanical Fantasy Adventure</span>
         <h1 class="title">Crystal Conservatory</h1>
-        <p class="subtitle">Drift through the enchanted glasshouse. Gather radiant blossoms and dodge thorny spores.</p>
-        <div class="controls-hint">
-          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Fly</span>
-          <span><kbd>P</kbd> Pause</span>
+        <p class="subtitle">Drift through the sunlit glasshouse. Gather radiant blossoms and dodge thorny spores.</p>
+        <div class="menu-actions">
+          <button id="start-btn" class="btn btn-primary" type="button">Play</button>
+          <button id="level-select-btn" class="btn btn-secondary" type="button">Level Selection</button>
+          <button id="how-to-play-btn" class="btn btn-secondary" type="button">How to Play</button>
         </div>
-        <button id="start-btn" class="btn btn-primary" type="button">Enter Conservatory</button>
+      </section>
+
+      <!-- How to Play Overlay -->
+      <section id="howto-overlay" class="overlay" aria-live="polite">
+        <h2 class="title">How to Play</h2>
+        <div class="info-card">
+          <div class="info-row">
+            <span class="info-icon">🦋</span>
+            <p>Move freely with <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> inside the conservatory.</p>
+          </div>
+          <div class="info-row">
+            <span class="info-icon">🌸</span>
+            <p>Collect glowing <strong>blossoms</strong> to earn <strong>+10 points</strong> each.</p>
+          </div>
+          <div class="info-row">
+            <span class="info-icon">🌵</span>
+            <p>Avoid spiky <strong>thorny spores</strong> — you have <strong>3 hearts</strong> per run.</p>
+          </div>
+          <div class="info-row">
+            <span class="info-icon">⏸️</span>
+            <p>Press <kbd>P</kbd> or <kbd>Esc</kbd> anytime to pause or return to the menu.</p>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="howto-play-btn" class="btn btn-primary" type="button">Play Now</button>
+          <button id="howto-back-btn" class="btn btn-secondary" type="button">Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section id="level-overlay" class="overlay" aria-live="polite">
+        <h2 class="title">Select a Garden</h2>
+        <p class="subtitle">Choose your starting conservatory chamber.</p>
+        <div class="level-grid">
+          <button class="level-card" data-level="1" type="button">
+            <span class="level-num">Level 1</span>
+            <strong class="level-name">Sunlit Atrium</strong>
+            <span class="level-tag">Relaxed</span>
+          </button>
+          <button class="level-card" data-level="2" type="button">
+            <span class="level-num">Level 2</span>
+            <strong class="level-name">Verdant Gallery</strong>
+            <span class="level-tag">Moderate</span>
+          </button>
+          <button class="level-card" data-level="3" type="button">
+            <span class="level-num">Level 3</span>
+            <strong class="level-name">Royal Glasshouse</strong>
+            <span class="level-tag">Challenging</span>
+          </button>
+        </div>
+        <button id="level-back-btn" class="btn btn-secondary" type="button">Back to Menu</button>
       </section>
 
       <!-- Pause Overlay -->
       <section id="pause-overlay" class="overlay" aria-live="polite">
         <h2 class="title">Paused</h2>
-        <button id="resume-btn" class="btn btn-primary" type="button">Resume</button>
+        <div class="menu-actions">
+          <button id="resume-btn" class="btn btn-primary" type="button">Resume</button>
+          <button id="pause-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
       </section>
 
       <!-- Game Over Overlay -->
       <section id="gameover-overlay" class="overlay" aria-live="polite">
         <h2 class="title">Garden Rests</h2>
         <p class="subtitle">Blossoms Gathered: <strong id="final-score">0</strong></p>
-        <button id="restart-btn" class="btn btn-primary" type="button">Play Again</button>
+        <div class="menu-actions">
+          <button id="restart-btn" class="btn btn-primary" type="button">Play Again</button>
+          <button id="gameover-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
       </section>
     </main>
   </div>

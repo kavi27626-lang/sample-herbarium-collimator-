@@ -175,3 +175,105 @@ kbd {
   background: linear-gradient(135deg, #fde68a 0%, #fbbf24 100%);
   box-shadow: 0 10px 26px rgba(251, 191, 36, 0.45);
 }
+
+.btn-secondary {
+  background: rgba(18, 46, 42, 0.85);
+  color: #fef3c7;
+  border: 1px solid rgba(167, 243, 208, 0.42);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+.btn-secondary:hover {
+  background: rgba(29, 75, 67, 0.92);
+  border-color: #fde047;
+}
+
+.menu-badge {
+  padding: 5px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fef08a;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(167, 243, 208, 0.4);
+  border-radius: 999px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.info-card {
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  text-align: left;
+  background: rgba(10, 32, 28, 0.82);
+  border: 1px solid var(--border-glass);
+  border-radius: 14px;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.95rem;
+  color: #ecfdf5;
+}
+
+.info-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: min(620px, 100%);
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 12px;
+  color: var(--text-main);
+  background: rgba(14, 42, 37, 0.86);
+  border: 1px solid rgba(167, 243, 208, 0.35);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.level-card:hover {
+  transform: translateY(-3px);
+  border-color: #fbbf24;
+  background: rgba(24, 66, 58, 0.94);
+}
+
+.level-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde047;
+}
+
+.level-name {
+  font-size: 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.level-tag {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}

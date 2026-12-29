@@ -70,10 +70,11 @@ class Game {
     }
   }
 
-  start() {
+  start(startingLevel = 1) {
+    this.baseLevel = startingLevel;
     this.score = 0;
     this.lives = CONFIG.PLAYER.INITIAL_LIVES;
-    this.level = 1;
+    this.level = startingLevel;
     this.orbs = [];
     this.hazards = [];
     this.particles = [];
@@ -89,6 +90,21 @@ class Game {
     this.rafId = requestAnimationFrame((now) => this.loop(now));
   }
 
+  openMenu() {
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+    this.setState("start");
+    this.render();
+  }
+
+  openHowToPlay() {
+    this.setState("howto");
+  }
+
+  openLevelSelect() {
+    this.setState("levelselect");
+  }
+
   togglePause() {
     if (this.state === "playing") {
       this.setState("paused");
@@ -102,6 +118,8 @@ class Game {
   setState(nextState) {
     this.state = nextState;
     this.ui.startOverlay.classList.toggle("visible", nextState === "start");
+    this.ui.howtoOverlay.classList.toggle("visible", nextState === "howto");
+    this.ui.levelOverlay.classList.toggle("visible", nextState === "levelselect");
     this.ui.pauseOverlay.classList.toggle("visible", nextState === "paused");
     this.ui.gameOverOverlay.classList.toggle("visible", nextState === "gameover");
   }
@@ -136,8 +154,8 @@ class Game {
     // Update player
     this.player.update(dt, this.input, this.width, this.height);
 
-    // Difficulty scales with blossoms gathered
-    this.level = 1 + Math.floor(this.score / 100);
+    // Difficulty scales with starting level + blossoms gathered
+    this.level = (this.baseLevel || 1) + Math.floor(this.score / 100);
     const speedBoost = (this.level - 1) * 24;
 
     // Spawn blossoms
