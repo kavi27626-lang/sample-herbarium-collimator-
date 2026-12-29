@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
     howtoOverlay: document.getElementById("howto-overlay"),
     levelOverlay: document.getElementById("level-overlay"),
     pauseOverlay: document.getElementById("pause-overlay"),
+    victoryOverlay: document.getElementById("victory-overlay"),
+    victorySummary: document.getElementById("victory-summary"),
     gameOverOverlay: document.getElementById("gameover-overlay"),
   };
 
@@ -39,6 +41,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
   document.getElementById("level-back-btn").addEventListener("click", () => game.openMenu());
+
+  // Victory buttons
+  document.getElementById("victory-continue-btn").addEventListener("click", () => game.continueNextLevel());
+  document.getElementById("victory-restart-btn").addEventListener("click", () => game.start(game.baseLevel || 1));
+  document.getElementById("victory-menu-btn").addEventListener("click", () => game.openMenu());
 
   // Pause & Game Over buttons
   document.getElementById("resume-btn").addEventListener("click", () => game.togglePause());

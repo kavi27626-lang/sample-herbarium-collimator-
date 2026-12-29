@@ -27,6 +27,7 @@ class Game {
     this.collimator = new CollimatorSystem(this.width, this.height);
     this.collimator.setupLevel(1);
     this.alignCelebrated = false;
+    this.victoryTimeout = null;
 
     this.player = new Player(130, this.height * 0.48);
 
@@ -118,15 +119,25 @@ class Game {
     this.driftTimer = 14;
     this.driftSpores = [];
     this.alignCelebrated = false;
+    this.victoryTimeout = null;
     this.collimator.setupLevel(startingLevel);
     this.player.reset(130, this.height * 0.48);
 
     this.setState("playing");
     this.updateHUD();
 
+    if (this.victoryTimeout) {
+      clearTimeout(this.victoryTimeout);
+      this.victoryTimeout = null;
+    }
     this.lastTime = performance.now();
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.rafId = requestAnimationFrame((now) => this.loop(now));
+  }
+
+  continueNextLevel() {
+    const nextLevel = Math.min(3, (this.baseLevel || 1) + 1);
+    this.start(nextLevel);
   }
 
   getCanvasCoords(event) {
@@ -196,8 +207,23 @@ class Game {
       this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#fde047", 24);
       this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#34d399", 16);
       this.updateHUD();
+
+      // Let the player enjoy the aligned aperture ripples, then show the victory screen
+      this.victoryTimeout = setTimeout(() => {
+        if (this.state === "playing" && this.collimator.allAligned) {
+          if (this.ui.victorySummary) {
+            this.ui.victorySummary.textContent =
+              `Level ${this.baseLevel || 1} Cleared · Time: ${this.formatTime(this.elapsedTime)} · Score: ${this.score}`;
+          }
+          this.setState("victory");
+        }
+      }, 850);
     } else if (!this.collimator.allAligned) {
       this.alignCelebrated = false;
+      if (this.victoryTimeout) {
+        clearTimeout(this.victoryTimeout);
+        this.victoryTimeout = null;
+      }
     }
   }
 
@@ -232,6 +258,7 @@ class Game {
     this.ui.howtoOverlay.classList.toggle("visible", nextState === "howto");
     this.ui.levelOverlay.classList.toggle("visible", nextState === "levelselect");
     this.ui.pauseOverlay.classList.toggle("visible", nextState === "paused");
+    this.ui.victoryOverlay.classList.toggle("visible", nextState === "victory");
     this.ui.gameOverOverlay.classList.toggle("visible", nextState === "gameover");
   }
 
