@@ -248,6 +248,10 @@ class CollimatorSystem {
     this.nodes = [];
     this.allAligned = false;
     this.receiverGlow = 0;
+    this.rayOffsets = [-16, 0, 16];
+    this.targetHits = [false, false, false];
+    this.prevTargetHits = [false, false, false];
+    this.ripples = []; // Expanding ring effects on successful aperture lock
     this.draggedNode = null;
     this.dragStartX = 0;
     this.dragStartY = 0;
@@ -263,6 +267,10 @@ class CollimatorSystem {
     this.nodes = [];
     this.allAligned = false;
     this.receiverGlow = 0;
+    this.rayOffsets = [-16, 0, 16];
+    this.targetHits = [false, false, false];
+    this.prevTargetHits = [false, false, false];
+    this.ripples = []; // Expanding ring effects on successful aperture lock
     this.draggedNode = null;
 
     // Starting rail positions with alternating positive (+) and negative (-) charges
@@ -498,9 +506,38 @@ class CollimatorSystem {
       this.conflictPair.timer -= dt;
       if (this.conflictPair.timer <= 0) this.conflictPair = null;
     }
+    for (let i = this.ripples.length - 1; i >= 0; i -= 1) {
+      const r = this.ripples[i];
+      r.radius += 72 * dt;
+      r.alpha -= 1.4 * dt;
+      if (r.alpha <= 0) this.ripples.splice(i, 1);
+    }
     this.checkAlignment();
+    this.checkTargetApertureHits();
     const targetGlow = this.allAligned ? 1 : 0;
     this.receiverGlow += (targetGlow - this.receiverGlow) * Math.min(1, dt * 6);
+  }
+
+  checkTargetApertureHits() {
+    const beamNodes = this.nodes
+      .filter((n) => Math.abs(n.y - this.beamY) < 18)
+      .sort((a, b) => a.x - b.x);
+    const blocked = beamNodes.some((n) => !n.isAligned);
+
+    for (let i = 0; i < this.rayOffsets.length; i += 1) {
+      const hit = !blocked;
+      if (hit && !this.prevTargetHits[i]) {
+        // Trigger expanding shockwave ripple on newly lit aperture
+        this.ripples.push({
+          x: this.receiverX - 10,
+          y: this.beamY + this.rayOffsets[i],
+          radius: 8,
+          alpha: 0.95,
+        });
+      }
+      this.targetHits[i] = hit;
+      this.prevTargetHits[i] = hit;
+    }
   }
 
   draw(ctx, playerX, playerY) {
@@ -731,27 +768,65 @@ class CollimatorSystem {
       ctx.shadowBlur = 32;
       ctx.fillStyle = "#6ee7b7";
       ctx.beginPath();
-      ctx.arc(-4, 0, 32, 0, Math.PI * 2);
+      ctx.arc(-4, 0, 38, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
+    // Ornate brass receiver housing
     ctx.fillStyle = "#78350f";
     ctx.beginPath();
-    ctx.roundRect(-12, -32, 34, 64, 8);
+    ctx.roundRect(-14, -40, 36, 80, 10);
     ctx.fill();
     ctx.strokeStyle = active ? "#fde047" : "#a7f3d0";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = active ? "#fde047" : "rgba(167, 243, 208, 0.35)";
-    ctx.beginPath();
-    ctx.moveTo(-16, -22);
-    ctx.lineTo(-4, 0);
-    ctx.lineTo(-16, 22);
-    ctx.closePath();
-    ctx.fill();
+    // 3 individual glowing target apertures (one for each parallel ray)
+    for (let i = 0; i < this.rayOffsets.length; i += 1) {
+      const oy = this.rayOffsets[i];
+      const hit = this.targetHits[i];
+      ctx.save();
+      ctx.translate(-10, oy);
+
+      if (hit) {
+        ctx.shadowColor = active ? "#fde047" : "#34d399";
+        ctx.shadowBlur = 18;
+      }
+
+      // Outer aperture ring
+      ctx.fillStyle = hit ? (active ? "#fde047" : "#6ee7b7") : "rgba(167, 243, 208, 0.2)";
+      ctx.strokeStyle = hit ? "#ffffff" : "rgba(167, 243, 208, 0.65)";
+      ctx.lineWidth = hit ? 2 : 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, hit ? 7.5 : 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner bright iris core when ray successfully enters
+      if (hit) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fffbeb";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
 
     ctx.restore();
+
+    // Expanding shockwave ripples on newly aligned target apertures
+    for (const r of this.ripples) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.alpha);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
