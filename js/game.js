@@ -47,6 +47,7 @@ class Game {
     this.state = "start"; // "start" | "playing" | "paused" | "gameover"
     this.score = 0;
     this.highScore = this.loadHighScore();
+    this.unlockedLevel = this.loadUnlockedLevel();
     this.lives = CONFIG.PLAYER.INITIAL_LIVES;
     this.level = 1;
 
@@ -87,6 +88,23 @@ class Game {
     return motes;
   }
 
+  loadUnlockedLevel() {
+    try {
+      const saved = sessionStorage.getItem("crystal_conservatory_unlocked");
+      return saved ? Math.max(1, Math.min(3, parseInt(saved, 10) || 1)) : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  saveUnlockedLevel() {
+    try {
+      sessionStorage.setItem("crystal_conservatory_unlocked", String(this.unlockedLevel));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   loadHighScore() {
     try {
       const saved = localStorage.getItem(CONFIG.STORAGE_KEY);
@@ -116,7 +134,8 @@ class Game {
     this.hazardTimer = 0.9;
     this.elapsedTime = 0;
     this.driftState = "calm";
-    this.driftTimer = 14;
+    // Slightly tighter spore-drift timing on higher levels
+    this.driftTimer = startingLevel >= 3 ? 9 : startingLevel === 2 ? 11 : 14;
     this.driftSpores = [];
     this.alignCelebrated = false;
     this.victoryTimeout = null;
@@ -204,6 +223,15 @@ class Game {
         this.highScore = this.score;
         this.saveHighScore();
       }
+      // Unlock the next level and save progress for this session
+      const nextUnlock = Math.min(3, (this.baseLevel || 1) + 1);
+      if (nextUnlock > this.unlockedLevel) {
+        this.unlockedLevel = nextUnlock;
+        this.saveUnlockedLevel();
+      }
+      if (typeof this.onLevelsUpdated === "function") {
+        this.onLevelsUpdated();
+      }
       this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#fde047", 24);
       this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#34d399", 16);
       this.updateHUD();
@@ -239,6 +267,9 @@ class Game {
   }
 
   openLevelSelect() {
+    if (typeof this.onLevelsUpdated === "function") {
+      this.onLevelsUpdated();
+    }
     this.setState("levelselect");
   }
 

@@ -24,6 +24,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const game = new Game(canvas, ui);
 
+  const refreshLevelCards = () => {
+    document.querySelectorAll(".level-card").forEach((card) => {
+      const level = parseInt(card.dataset.level, 10) || 1;
+      const locked = level > game.unlockedLevel;
+      card.disabled = locked;
+      card.classList.toggle("locked", locked);
+      let badge = card.querySelector(".level-lock");
+      if (locked) {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "level-lock";
+          badge.textContent = "Locked";
+          card.appendChild(badge);
+        }
+      } else if (badge) {
+        badge.remove();
+      }
+    });
+  };
+
+  game.onLevelsUpdated = refreshLevelCards;
+  refreshLevelCards();
+
   // Main menu buttons
   document.getElementById("start-btn").addEventListener("click", () => game.start(1));
   document.getElementById("how-to-play-btn").addEventListener("click", () => game.openHowToPlay());

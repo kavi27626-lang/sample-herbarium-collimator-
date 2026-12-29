@@ -263,14 +263,18 @@ class CollimatorSystem {
   }
 
   setupLevel(level) {
+    this.level = level;
+    this.splitLanes = level >= 2;
+    this.activeRows = this.splitLanes ? [0, 2] : [this.beamRow];
+
     const floraTypes = ["fern", "petal", "clover", "leaf"];
     const nodeCount = Math.min(4, Math.max(2, level + 1)); // L1: 2, L2: 3, L3: 4
     this.nodes = [];
     this.allAligned = false;
     this.receiverGlow = 0;
     this.rayOffsets = [-16, 0, 16];
-    this.targetHits = [false, false, false];
-    this.prevTargetHits = [false, false, false];
+    this.targetHits = this.activeRows.map(() => false);
+    this.prevTargetHits = this.activeRows.map(() => false);
     this.ripples = []; // Expanding ring effects on successful aperture lock
     this.draggedNode = null;
     this.selectedNode = null;
@@ -506,11 +510,11 @@ class CollimatorSystem {
   checkAlignment() {
     this.allAligned =
       this.nodes.length > 0 &&
-      this.nodes.every((n) => n.row === this.beamRow && n.isAligned);
+      this.nodes.every((n) => this.activeRows.includes(n.row) && n.isAligned);
   }
 
   get alignedCount() {
-    return this.nodes.filter((n) => n.row === this.beamRow && n.isAligned).length;
+    return this.nodes.filter((n) => this.activeRows.includes(n.row) && n.isAligned).length;
   }
 
   update(dt) {
@@ -544,6 +548,25 @@ class CollimatorSystem {
   }
 
   checkTargetApertureHits() {
+    if (this.splitLanes) {
+      for (let i = 0; i < this.activeRows.length; i += 1) {
+        const laneY = this.rowsY[this.activeRows[i]];
+        const laneNodes = this.nodes.filter((n) => Math.abs(n.y - laneY) < 18);
+        const hit = laneNodes.length > 0 && laneNodes.every((n) => n.isAligned);
+        if (hit && !this.prevTargetHits[i]) {
+          this.ripples.push({
+            x: this.receiverX - 10,
+            y: laneY,
+            radius: 10,
+            alpha: 0.95,
+          });
+        }
+        this.targetHits[i] = hit;
+        this.prevTargetHits[i] = hit;
+      }
+      return;
+    }
+
     const beamNodes = this.nodes
       .filter((n) => Math.abs(n.y - this.beamY) < 18)
       .sort((a, b) => a.x - b.x);
@@ -552,7 +575,6 @@ class CollimatorSystem {
     for (let i = 0; i < this.rayOffsets.length; i += 1) {
       const hit = !blocked;
       if (hit && !this.prevTargetHits[i]) {
-        // Trigger expanding shockwave ripple on newly lit aperture
         this.ripples.push({
           x: this.receiverX - 10,
           y: this.beamY + this.rayOffsets[i],
@@ -659,9 +681,11 @@ class CollimatorSystem {
     // Horizontal brass rails
     for (let r = 0; r < this.rowsY.length; r += 1) {
       const y = this.rowsY[r];
-      ctx.strokeStyle =
-        r === this.beamRow ? "rgba(251, 191, 36, 0.5)" : "rgba(180, 130, 56, 0.36)";
-      ctx.lineWidth = r === this.beamRow ? 5 : 4;
+      const isActiveLane = this.activeRows ? this.activeRows.includes(r) : r === this.beamRow;
+      ctx.strokeStyle = isActiveLane
+        ? "rgba(251, 191, 36, 0.52)"
+        : "rgba(180, 130, 56, 0.34)";
+      ctx.lineWidth = isActiveLane ? 5 : 4;
       ctx.beginPath();
       ctx.moveTo(leftX, y);
       ctx.lineTo(rightX, y);
@@ -706,8 +730,31 @@ class CollimatorSystem {
   }
 
   drawEmitter(ctx) {
+    const active = this.allAligned;
     ctx.save();
     ctx.translate(this.emitterX, this.beamY);
+
+    if (this.splitLanes) {
+      ctx.restore();
+      for (const rowIdx of this.activeRows) {
+        const y = this.rowsY[rowIdx];
+        ctx.save();
+        ctx.translate(this.emitterX, y);
+        ctx.fillStyle = "#b45309";
+        ctx.beginPath();
+        ctx.roundRect(-22, -22, 34, 44, 8);
+        ctx.fill();
+        ctx.strokeStyle = active ? "#fde047" : "#fbbf24";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.shadowColor = "#fef08a";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#fef9c3";
+        ctx.fillRect(8, -14, 8, 28);
+        ctx.restore();
+      }
+      return;
+    }
 
     ctx.fillStyle = "#b45309";
     ctx.beginPath();
@@ -726,6 +773,45 @@ class CollimatorSystem {
 
   drawParallelRays(ctx) {
     ctx.save();
+
+    if (this.splitLanes) {
+      for (const rowIdx of this.activeRows) {
+        const laneY = this.rowsY[rowIdx];
+        const laneNodes = this.nodes
+          .filter((n) => Math.abs(n.y - laneY) < 18)
+          .sort((a, b) => a.x - b.x);
+        for (const offsetY of [-9, 9]) {
+          const startY = laneY + offsetY;
+          let currY = startY;
+          let deflected = false;
+          ctx.beginPath();
+          ctx.moveTo(this.emitterX + 12, currY);
+          for (const node of laneNodes) {
+            ctx.lineTo(node.x, currY);
+            if (!node.isAligned) {
+              const slope = Math.tan(node.normalizedDiff) * 0.85;
+              const endX = this.receiverX - 10;
+              const endY = currY + (endX - node.x) * slope;
+              this.strokeRay(ctx, "#fde68a", 0.52);
+              ctx.beginPath();
+              ctx.moveTo(node.x, currY);
+              ctx.lineTo(endX, endY);
+              this.strokeRay(ctx, "#fda4af", 0.65);
+              deflected = true;
+              break;
+            }
+          }
+          if (!deflected) {
+            ctx.lineTo(this.receiverX - 10, currY);
+            const laneAligned = laneNodes.length > 0 && laneNodes.every((n) => n.isAligned);
+            this.strokeRay(ctx, laneAligned ? "#fef08a" : "#bae6fd", laneAligned ? 0.92 : 0.62);
+          }
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
     const beamNodes = this.nodes
       .filter((n) => Math.abs(n.y - this.beamY) < 18)
       .sort((a, b) => a.x - b.x);
@@ -783,6 +869,62 @@ class CollimatorSystem {
 
   drawReceiver(ctx) {
     const active = this.allAligned;
+    if (this.splitLanes) {
+      for (let i = 0; i < this.activeRows.length; i += 1) {
+        const y = this.rowsY[this.activeRows[i]];
+        const hit = this.targetHits[i];
+        ctx.save();
+        ctx.translate(this.receiverX, y);
+
+        if (hit) {
+          ctx.save();
+          ctx.globalAlpha = 0.6;
+          ctx.shadowColor = active ? "#fde047" : "#34d399";
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = active ? "#fde047" : "#6ee7b7";
+          ctx.beginPath();
+          ctx.arc(-4, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = "#78350f";
+        ctx.beginPath();
+        ctx.roundRect(-14, -24, 36, 48, 8);
+        ctx.fill();
+        ctx.strokeStyle = hit ? "#fde047" : "#a7f3d0";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = hit ? (active ? "#fde047" : "#6ee7b7") : "rgba(167, 243, 208, 0.25)";
+        ctx.strokeStyle = hit ? "#ffffff" : "rgba(167, 243, 208, 0.65)";
+        ctx.lineWidth = hit ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.arc(-10, 0, hit ? 9 : 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Individual target completion indicator badge (T1 / T2)
+        ctx.fillStyle = hit ? "#ecfdf5" : "#cbd5e1";
+        ctx.font = "bold 9.5px system-ui, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(hit ? `T${i + 1} ✓` : `T${i + 1}`, -24, 0);
+        ctx.restore();
+      }
+      for (const r of this.ripples) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, r.alpha);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
     ctx.save();
     ctx.translate(this.receiverX, this.beamY);
 
