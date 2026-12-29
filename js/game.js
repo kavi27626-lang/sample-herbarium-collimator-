@@ -55,6 +55,11 @@ class Game {
     this.motes = this.createMotes();
     this.elapsedTime = 0;
 
+    // Timed spore-drift contamination cycle
+    this.driftState = "calm"; // "calm" | "warning" | "active"
+    this.driftTimer = 14;
+    this.driftSpores = [];
+
     this.orbTimer = 0;
     this.hazardTimer = 0;
     this.lastTime = 0;
@@ -109,6 +114,9 @@ class Game {
     this.orbTimer = 0.5;
     this.hazardTimer = 0.9;
     this.elapsedTime = 0;
+    this.driftState = "calm";
+    this.driftTimer = 14;
+    this.driftSpores = [];
     this.alignCelebrated = false;
     this.collimator.setupLevel(startingLevel);
     this.player.reset(130, this.height * 0.48);
@@ -257,6 +265,7 @@ class Game {
     // Update player & collimator nodes
     this.player.update(dt, this.input, this.width, this.height);
     this.collimator.update(dt);
+    this.updateSporeDrift(dt);
     this.updateHUD();
 
     // Difficulty scales with starting level + blossoms gathered
@@ -357,6 +366,114 @@ class Game {
     }
   }
 
+  updateSporeDrift(dt) {
+    this.driftTimer -= dt;
+
+    if (this.driftState === "calm" && this.driftTimer <= 0) {
+      this.driftState = "warning";
+      this.driftTimer = 4;
+    } else if (this.driftState === "warning" && this.driftTimer <= 0) {
+      this.driftState = "active";
+      this.driftTimer = 8;
+      this.spawnDriftSpores();
+    } else if (this.driftState === "active" && this.driftTimer <= 0) {
+      this.driftState = "calm";
+      this.driftTimer = 14;
+    }
+
+    // Drift floating contamination spores smoothly across the screen
+    for (let i = this.driftSpores.length - 1; i >= 0; i -= 1) {
+      const s = this.driftSpores[i];
+      s.x -= s.speed * dt;
+      s.y += Math.sin(this.elapsedTime * 2.2 + s.phase) * 26 * dt;
+      if (this.driftState !== "active") {
+        s.alpha -= dt * 0.6;
+      }
+      if (s.x < -24 || s.alpha <= 0) {
+        this.driftSpores.splice(i, 1);
+      }
+    }
+
+    // Replenish spores continuously while contamination is active
+    if (this.driftState === "active" && this.driftSpores.length < 28 && Math.random() < dt * 8) {
+      this.driftSpores.push(this.createDriftSpore(this.width + 16));
+    }
+  }
+
+  createDriftSpore(x) {
+    return {
+      x,
+      y: 64 + Math.random() * (this.height - 130),
+      radius: 4 + Math.random() * 5.5,
+      speed: 55 + Math.random() * 75,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.72 + Math.random() * 0.25,
+      color: Math.random() > 0.45 ? "#c084fc" : "#fb7185",
+    };
+  }
+
+  spawnDriftSpores() {
+    for (let i = 0; i < 18; i += 1) {
+      this.driftSpores.push(this.createDriftSpore(this.width + i * 32));
+    }
+  }
+
+  drawSporeDrift(ctx) {
+    if (this.driftState === "active") {
+      ctx.save();
+      ctx.fillStyle = "rgba(88, 28, 135, 0.14)";
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
+
+    // Floating contamination spores moving across the conservatory
+    for (const s of this.driftSpores) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.alpha);
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#fdf4ff";
+      ctx.beginPath();
+      ctx.arc(s.x - s.radius * 0.25, s.y - s.radius * 0.25, s.radius * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Warning / Active status banner
+    if (this.state === "playing" && (this.driftState === "warning" || this.driftState === "active")) {
+      const isWarn = this.driftState === "warning";
+      const secs = Math.max(1, Math.ceil(this.driftTimer));
+      const text = isWarn
+        ? `⚠ Spore Drift Incoming in ${secs}s`
+        : `☣ Spore Drift Active — ${secs}s`;
+      const pulse = 0.78 + Math.sin(this.elapsedTime * 7) * 0.2;
+
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.font = "bold 12px system-ui, sans-serif";
+      const bw = ctx.measureText(text).width + 28;
+      ctx.fillStyle = isWarn ? "rgba(180, 83, 9, 0.9)" : "rgba(126, 34, 206, 0.9)";
+      ctx.strokeStyle = isWarn ? "#fde047" : "#f0abfc";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(this.width / 2 - bw / 2, 48, bw, 24, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, this.width / 2, 60);
+      ctx.restore();
+    }
+  }
+
   formatTime(seconds) {
     const total = Math.max(0, Math.floor(seconds));
     const mins = String(Math.floor(total / 60)).padStart(2, "0");
@@ -408,8 +525,9 @@ class Game {
     this.player.draw(ctx);
     for (const particle of this.particles) particle.draw(ctx);
 
-    // Foreground pots, flowers, glass reflections, and warm frame
+    // Foreground pots, flowers, spore drift, glass reflections, and warm frame
     this.drawConservatoryFloorAndPlants(ctx);
+    this.drawSporeDrift(ctx);
     this.drawGlassReflections(ctx);
     this.drawCollimatorBadge(ctx);
     this.drawFrameHighlight(ctx);
