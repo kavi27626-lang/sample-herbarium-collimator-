@@ -253,6 +253,7 @@ class CollimatorSystem {
     this.prevTargetHits = [false, false, false];
     this.ripples = []; // Expanding ring effects on successful aperture lock
     this.draggedNode = null;
+    this.selectedNode = null;
     this.dragStartX = 0;
     this.dragStartY = 0;
     this.didDrag = false;
@@ -272,6 +273,7 @@ class CollimatorSystem {
     this.prevTargetHits = [false, false, false];
     this.ripples = []; // Expanding ring effects on successful aperture lock
     this.draggedNode = null;
+    this.selectedNode = null;
 
     // Starting rail positions with alternating positive (+) and negative (-) charges
     const layouts = [
@@ -389,10 +391,29 @@ class CollimatorSystem {
     return true;
   }
 
+  selectNextNode() {
+    if (this.nodes.length === 0) return null;
+    const idx = this.selectedNode ? this.nodes.indexOf(this.selectedNode) : -1;
+    this.selectedNode = this.nodes[(idx + 1) % this.nodes.length];
+    return this.selectedNode;
+  }
+
+  slideSelected(dCol, dRow, playerX, playerY) {
+    const node = this.selectedNode || this.getNearestNode(playerX, playerY);
+    if (!node) return null;
+    this.selectedNode = node;
+    const nextCol = Math.max(0, Math.min(this.colsX.length - 1, node.col + dCol));
+    const nextRow = Math.max(0, Math.min(this.rowsY.length - 1, node.row + dRow));
+    if (nextCol === node.col && nextRow === node.row) return null;
+    this.tryMoveNode(node, nextCol, nextRow);
+    return node;
+  }
+
   startDrag(px, py) {
     for (const node of this.nodes) {
       if (node.containsPoint(px, py)) {
         this.draggedNode = node;
+        this.selectedNode = node;
         node.dragging = true;
         this.dragStartX = px;
         this.dragStartY = py;
@@ -425,6 +446,7 @@ class CollimatorSystem {
     const node = this.draggedNode;
     node.dragging = false;
     this.draggedNode = null;
+    this.selectedNode = null;
 
     if (!this.didDrag) {
       // Short click rotates the node
@@ -463,8 +485,9 @@ class CollimatorSystem {
   }
 
   rotateNearest(px, py, stepDeg = 15) {
-    const node = this.getNearestNode(px, py);
+    const node = this.selectedNode || this.getNearestNode(px, py);
     if (node) {
+      this.selectedNode = node;
       node.rotate(stepDeg);
       this.checkAlignment();
       return node;
@@ -549,7 +572,7 @@ class CollimatorSystem {
 
     const nearest = this.getNearestNode(playerX, playerY);
     for (const node of this.nodes) {
-      node.draw(ctx, node === nearest, this.beamY);
+      node.draw(ctx, node === nearest || node === this.selectedNode, this.beamY);
     }
 
     this.drawInvalidFeedback(ctx);

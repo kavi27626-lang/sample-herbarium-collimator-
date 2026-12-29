@@ -14,6 +14,15 @@ class Game {
     this.input.onPauseToggle = () => this.togglePause();
     this.input.onRotateCW = () => this.rotateNearestNode(15);
     this.input.onRotateCCW = () => this.rotateNearestNode(-15);
+    this.input.onSelectNext = () => {
+      if (this.state === "playing") this.collimator.selectNextNode();
+    };
+    this.input.onSlideNode = (dCol, dRow) => {
+      if (this.state === "playing") {
+        const node = this.collimator.slideSelected(dCol, dRow, this.player.x, this.player.y);
+        if (node) this.checkCollimatorBonus();
+      }
+    };
 
     this.collimator = new CollimatorSystem(this.width, this.height);
     this.collimator.setupLevel(1);

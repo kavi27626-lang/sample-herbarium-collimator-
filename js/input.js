@@ -7,6 +7,8 @@ class InputHandler {
     this.onPauseToggle = null;
     this.onRotateCW = null;
     this.onRotateCCW = null;
+    this.onSelectNext = null;
+    this.onSlideNode = null;
 
     window.addEventListener("keydown", (event) => this.handleKeyDown(event));
     window.addEventListener("keyup", (event) => this.handleKeyUp(event));
@@ -41,6 +43,21 @@ class InputHandler {
         this.onRotateCCW();
       }
       return;
+    }
+
+    if (code === "Tab" && !event.repeat) {
+      event.preventDefault();
+      if (typeof this.onSelectNext === "function") {
+        this.onSelectNext();
+      }
+      return;
+    }
+
+    if (!event.repeat && typeof this.onSlideNode === "function") {
+      if (code === "KeyI") { this.onSlideNode(0, -1); return; }
+      if (code === "KeyK") { this.onSlideNode(0, 1); return; }
+      if (code === "KeyJ") { this.onSlideNode(-1, 0); return; }
+      if (code === "KeyL") { this.onSlideNode(1, 0); return; }
     }
 
     this.keys.add(code);
