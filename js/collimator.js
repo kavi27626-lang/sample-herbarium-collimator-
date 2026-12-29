@@ -25,6 +25,7 @@ class CollimatorNode {
     this.hovered = false;
     this.dragging = false;
     this.bumpFlash = 0;
+    this.shakeTimer = 0;
     this.pulse = Math.random() * Math.PI * 2;
   }
 
@@ -57,7 +58,10 @@ class CollimatorNode {
   update(dt) {
     this.pulse += dt * 3.5;
     if (this.bumpFlash > 0) {
-      this.bumpFlash = Math.max(0, this.bumpFlash - dt * 3);
+      this.bumpFlash = Math.max(0, this.bumpFlash - dt * 2.5);
+    }
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
     // Smoothly glide toward the permitted rail position
@@ -79,7 +83,9 @@ class CollimatorNode {
             : "#a7f3d0";
 
     ctx.save();
-    ctx.translate(this.x, this.y);
+    const shakeX =
+      this.shakeTimer > 0 ? Math.sin(this.shakeTimer * 48) * 6 * (this.shakeTimer / 0.32) : 0;
+    ctx.translate(this.x + shakeX, this.y);
 
     // Outer highlight ring
     if (aligned || isNearby || this.hovered || this.dragging || this.bumpFlash > 0) {
@@ -246,6 +252,9 @@ class CollimatorSystem {
     this.dragStartX = 0;
     this.dragStartY = 0;
     this.didDrag = false;
+    this.feedbackMessages = []; // Floating invalid-move messages
+    this.invalidRail = null; // { type: "col"|"row", index, timer }
+    this.conflictPair = null; // { a, b, timer }
   }
 
   setupLevel(level) {
@@ -316,23 +325,57 @@ class CollimatorSystem {
     return { col: bestCol, row: bestRow, dist: bestDist };
   }
 
-  hasChargeConflict(node, col, row) {
-    return this.nodes.some((other) => {
+  findChargeConflictNode(node, col, row) {
+    return this.nodes.find((other) => {
       if (other === node || other.charge !== node.charge) return false;
-      // Prevent identical charges from sharing the same vertical rail
-      if (other.col === col) return true;
-      // Prevent identical charges from sharing the same non-beam horizontal rail
-      if (row !== this.beamRow && other.row === row) return true;
+      if (other.col === col) return { type: "col", index: col };
+      if (row !== this.beamRow && other.row === row) return { type: "row", index: row };
       return false;
     });
   }
 
+  triggerInvalidFeedback(node, reason, railInfo = null, conflictNode = null) {
+    node.bumpFlash = 1;
+    node.shakeTimer = 0.32;
+    this.feedbackMessages.push({
+      x: node.x,
+      y: node.y - node.radius - 14,
+      text: reason,
+      life: 1.15,
+      maxLife: 1.15,
+    });
+    if (railInfo) {
+      this.invalidRail = { ...railInfo, timer: 0.75 };
+    }
+    if (conflictNode) {
+      this.conflictPair = { a: node, b: conflictNode, timer: 0.75 };
+    }
+  }
+
   tryMoveNode(node, col, row) {
     if (col === node.col && row === node.row) return false;
-    if (this.isOccupied(col, row, node) || this.hasChargeConflict(node, col, row)) {
-      node.bumpFlash = 1;
+
+    if (this.isOccupied(col, row, node)) {
+      this.triggerInvalidFeedback(node, "Slot Occupied!");
       return false;
     }
+
+    const conflictNode = this.findChargeConflictNode(node, col, row);
+    if (conflictNode) {
+      const sameCol = conflictNode.col === col;
+      const railInfo = sameCol
+        ? { type: "col", index: col }
+        : { type: "row", index: row };
+      const symbol = node.charge === "+" ? "+" : "−";
+      this.triggerInvalidFeedback(
+        node,
+        `Same Charge (${symbol}) on Rail!`,
+        railInfo,
+        conflictNode
+      );
+      return false;
+    }
+
     node.setGridTarget(col, row, this.colsX[col], this.rowsY[row]);
     this.checkAlignment();
     return true;
@@ -441,6 +484,20 @@ class CollimatorSystem {
     for (const node of this.nodes) {
       node.update(dt);
     }
+    for (let i = this.feedbackMessages.length - 1; i >= 0; i -= 1) {
+      const msg = this.feedbackMessages[i];
+      msg.y -= 28 * dt;
+      msg.life -= dt;
+      if (msg.life <= 0) this.feedbackMessages.splice(i, 1);
+    }
+    if (this.invalidRail) {
+      this.invalidRail.timer -= dt;
+      if (this.invalidRail.timer <= 0) this.invalidRail = null;
+    }
+    if (this.conflictPair) {
+      this.conflictPair.timer -= dt;
+      if (this.conflictPair.timer <= 0) this.conflictPair = null;
+    }
     this.checkAlignment();
     const targetGlow = this.allAligned ? 1 : 0;
     this.receiverGlow += (targetGlow - this.receiverGlow) * Math.min(1, dt * 6);
@@ -448,6 +505,7 @@ class CollimatorSystem {
 
   draw(ctx, playerX, playerY) {
     this.drawRails(ctx);
+    this.drawInvalidRailHighlight(ctx);
     this.drawEmitter(ctx);
     this.drawParallelRays(ctx);
     this.drawReceiver(ctx);
@@ -455,6 +513,76 @@ class CollimatorSystem {
     const nearest = this.getNearestNode(playerX, playerY);
     for (const node of this.nodes) {
       node.draw(ctx, node === nearest, this.beamY);
+    }
+
+    this.drawInvalidFeedback(ctx);
+  }
+
+  drawInvalidRailHighlight(ctx) {
+    if (!this.invalidRail) return;
+    const alpha = Math.min(1, this.invalidRail.timer / 0.75) * 0.85;
+    const leftX = this.colsX[0] - 40;
+    const rightX = this.colsX[this.colsX.length - 1] + 40;
+    const topY = this.rowsY[0] - 24;
+    const bottomY = this.rowsY[this.rowsY.length - 1] + 24;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = "#fb7185";
+    ctx.shadowColor = "#e11d48";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    if (this.invalidRail.type === "col") {
+      const x = this.colsX[this.invalidRail.index];
+      ctx.moveTo(x, topY);
+      ctx.lineTo(x, bottomY);
+    } else {
+      const y = this.rowsY[this.invalidRail.index];
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawInvalidFeedback(ctx) {
+    // Dashed coral repulsion line between conflicting same-charge nodes
+    if (this.conflictPair) {
+      const alpha = Math.min(1, this.conflictPair.timer / 0.75);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(this.conflictPair.a.x, this.conflictPair.a.y);
+      ctx.lineTo(this.conflictPair.b.x, this.conflictPair.b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Floating toast warnings
+    for (const msg of this.feedbackMessages) {
+      const alpha = Math.max(0, Math.min(1, msg.life / (msg.maxLife * 0.45)));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "bold 11px system-ui, sans-serif";
+      const tw = ctx.measureText(msg.text).width + 18;
+      ctx.fillStyle = "rgba(136, 19, 55, 0.92)";
+      ctx.strokeStyle = "#fda4af";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(msg.x - tw / 2, msg.y - 12, tw, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff1f2";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(msg.text, msg.x, msg.y - 1);
+      ctx.restore();
     }
   }
 
