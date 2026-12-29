@@ -22,7 +22,33 @@ document.addEventListener("DOMContentLoaded", () => {
     gameOverOverlay: document.getElementById("gameover-overlay"),
   };
 
+  const audio = new AudioManager();
   const game = new Game(canvas, ui);
+  game.audio = audio;
+
+  const musicBtn = document.getElementById("toggle-music-btn");
+  const sfxBtn = document.getElementById("toggle-sfx-btn");
+
+  musicBtn.addEventListener("click", () => {
+    const next = !audio.musicEnabled;
+    audio.setMusicEnabled(next);
+    musicBtn.textContent = next ? "Music: On" : "Music: Off";
+    musicBtn.classList.toggle("muted", !next);
+    musicBtn.setAttribute("aria-pressed", String(next));
+    audio.playButton();
+  });
+
+  sfxBtn.addEventListener("click", () => {
+    const next = !audio.sfxEnabled;
+    audio.setSfxEnabled(next);
+    sfxBtn.textContent = next ? "SFX: On" : "SFX: Off";
+    sfxBtn.classList.toggle("muted", !next);
+    sfxBtn.setAttribute("aria-pressed", String(next));
+    if (next) audio.playButton();
+  });
+
+  // Start gentle botanical music on first user interaction
+  document.addEventListener("click", () => audio.startMusic(), { once: true });
 
   const refreshLevelCards = () => {
     document.querySelectorAll(".level-card").forEach((card) => {

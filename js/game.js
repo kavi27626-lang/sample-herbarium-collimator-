@@ -180,6 +180,10 @@ class Game {
     const pos = this.getCanvasCoords(event);
     const result = this.collimator.endDrag(pos.x, pos.y);
     if (result.node && (result.rotated || result.moved)) {
+      if (this.audio) {
+        if (result.rotated) this.audio.playRotate();
+        else this.audio.playSlide();
+      }
       this.spawnBurst(
         result.node.targetX,
         result.node.targetY,
@@ -234,6 +238,7 @@ class Game {
       }
       this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#fde047", 24);
       this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#34d399", 16);
+      if (this.audio) this.audio.playVictory();
       this.updateHUD();
 
       // Let the player enjoy the aligned aperture ripples, then show the victory screen
@@ -392,6 +397,7 @@ class Game {
 
       if (!this.player.isInvulnerable && this.isColliding(this.player, hazard)) {
         this.lives -= 1;
+        if (this.audio) this.audio.playHit();
         this.spawnBurst(this.player.x, this.player.y, "#fb7185", 18);
         this.hazards.splice(i, 1);
         this.player.setInvulnerable();

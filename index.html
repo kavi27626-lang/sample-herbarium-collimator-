@@ -142,14 +142,19 @@
     <footer class="hud-instructions" aria-label="Controls">
       <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span>
       <span><kbd>Tab</kbd> Select Node</span>
-      <span><kbd>Drag</kbd> / <kbd>IJKL</kbd> Slide on Rails</span>
-      <span><kbd>Click</kbd> / <kbd>E</kbd><kbd>Q</kbd> Rotate</span>
+      <span><kbd>Drag</kbd>/<kbd>IJKL</kbd> Slide</span>
+      <span><kbd>Click</kbd>/<kbd>E</kbd><kbd>Q</kbd> Rotate</span>
       <span><kbd>P</kbd> Pause</span>
+      <span class="audio-controls">
+        <button id="toggle-music-btn" class="audio-btn" type="button" aria-pressed="true">Music: On</button>
+        <button id="toggle-sfx-btn" class="audio-btn" type="button" aria-pressed="true">SFX: On</button>
+      </span>
     </footer>
   </div>
 
   <!-- Game scripts loaded in dependency order -->
   <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
   <script src="js/player.js"></script>
   <script src="js/entities.js"></script>

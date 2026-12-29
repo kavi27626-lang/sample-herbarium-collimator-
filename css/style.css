@@ -105,13 +105,41 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
+  align-items: center;
+  gap: 12px;
   padding: 7px 14px;
   font-size: 0.78rem;
   color: #d1fae5;
   background: rgba(14, 38, 34, 0.72);
   border: 1px solid rgba(167, 243, 208, 0.22);
   border-radius: 12px;
+}
+
+.audio-controls {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.audio-btn {
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fef3c7;
+  background: rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.audio-btn:hover {
+  background: rgba(16, 185, 129, 0.42);
+}
+
+.audio-btn.muted {
+  opacity: 0.55;
+  background: rgba(30, 41, 59, 0.65);
 }
 
 .canvas-wrapper {
