@@ -21,13 +21,18 @@ class Game {
 
     this.player = new Player(130, this.height * 0.48);
 
-    // Allow clicking / right-clicking directly on collimator nodes
-    this.canvas.addEventListener("click", (event) => this.handleCanvasClick(event, 15));
+    // Allow clicking, dragging along rails, and right-clicking collimator nodes
+    this.canvas.addEventListener("mousedown", (event) => {
+      if (event.button === 0) this.handleCanvasDown(event);
+    });
+    this.canvas.addEventListener("mousemove", (event) => this.handleCanvasMove(event));
+    window.addEventListener("mouseup", (event) => {
+      if (event.button === 0) this.handleCanvasUp(event);
+    });
     this.canvas.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       this.handleCanvasClick(event, -15);
     });
-    this.canvas.addEventListener("mousemove", (event) => this.handleCanvasMove(event));
 
     this.state = "start"; // "start" | "playing" | "paused" | "gameover"
     this.score = 0;
@@ -116,6 +121,27 @@ class Game {
     };
   }
 
+  handleCanvasDown(event) {
+    if (this.state !== "playing") return;
+    const pos = this.getCanvasCoords(event);
+    this.collimator.startDrag(pos.x, pos.y);
+  }
+
+  handleCanvasUp(event) {
+    if (this.state !== "playing") return;
+    const pos = this.getCanvasCoords(event);
+    const result = this.collimator.endDrag(pos.x, pos.y);
+    if (result.node && (result.rotated || result.moved)) {
+      this.spawnBurst(
+        result.node.targetX,
+        result.node.targetY,
+        result.node.isAligned ? "#fde047" : "#67e8f9",
+        8
+      );
+      this.checkCollimatorBonus();
+    }
+  }
+
   handleCanvasClick(event, stepDeg) {
     if (this.state !== "playing") return;
     const pos = this.getCanvasCoords(event);
@@ -129,7 +155,7 @@ class Game {
   handleCanvasMove(event) {
     if (this.state !== "playing") return;
     const pos = this.getCanvasCoords(event);
-    this.collimator.updateHover(pos.x, pos.y);
+    this.collimator.moveDrag(pos.x, pos.y);
   }
 
   rotateNearestNode(stepDeg) {

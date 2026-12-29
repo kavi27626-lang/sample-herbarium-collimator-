@@ -1,26 +1,33 @@
 /**
- * Pressed-Flora Collimator Mechanism.
+ * Pressed-Flora Collimator Mechanism with Horizontal & Vertical Rails.
  *
- * Emits parallel sunlight rays from a left-wall brass emitter through
- * adjustable pressed-flora lens nodes toward a right-wall receiver prism.
- * Players can rotate nodes by clicking them OR by standing near them
- * with the botanical explorer and pressing E / Space (or Q to reverse).
+ * - Draws brass horizontal and vertical collimator rails with intersection brackets.
+ * - Nodes glide smoothly between permitted rail intersections.
+ * - Collision detection prevents nodes from overlapping on the same intersection.
+ * - Left-click rotates a node (+15°); right-click rotates (-15°).
+ * - Dragging a node slides it along the rails to another permitted position.
+ * - Standing near a node and pressing E / Space / Q also rotates it.
  */
 class CollimatorNode {
-  constructor(x, y, initialAngleDeg, floraType) {
+  constructor(col, row, x, y, initialAngleDeg, floraType) {
+    this.col = col;
+    this.row = row;
     this.x = x;
     this.y = y;
-    this.radius = 28;
+    this.targetX = x;
+    this.targetY = y;
+    this.radius = 26;
     this.angle = (initialAngleDeg * Math.PI) / 180;
-    this.targetAngle = 0; // Parallel horizontal axis
-    this.tolerance = (11 * Math.PI) / 180; // Forgiving ±11° lock window
-    this.floraType = floraType; // "fern" | "petal" | "clover" | "leaf"
+    this.targetAngle = 0; // Horizontal parallel ray axis
+    this.tolerance = (11 * Math.PI) / 180;
+    this.floraType = floraType;
     this.hovered = false;
+    this.dragging = false;
+    this.bumpFlash = 0;
     this.pulse = Math.random() * Math.PI * 2;
   }
 
   get normalizedDiff() {
-    // Wrap difference into [-PI/2, PI/2] since a lens slit is symmetric
     let diff = (this.angle - this.targetAngle) % Math.PI;
     if (diff > Math.PI / 2) diff -= Math.PI;
     if (diff < -Math.PI / 2) diff += Math.PI;
@@ -35,37 +42,50 @@ class CollimatorNode {
     this.angle += (stepDeg * Math.PI) / 180;
   }
 
+  setGridTarget(col, row, x, y) {
+    this.col = col;
+    this.row = row;
+    this.targetX = x;
+    this.targetY = y;
+  }
+
   containsPoint(px, py) {
     return Math.hypot(px - this.x, py - this.y) <= this.radius + 8;
   }
 
   update(dt) {
     this.pulse += dt * 3.5;
+    if (this.bumpFlash > 0) {
+      this.bumpFlash = Math.max(0, this.bumpFlash - dt * 3);
+    }
+
+    // Smoothly glide toward the permitted rail position
+    const lerp = Math.min(1, dt * 11);
+    this.x += (this.targetX - this.x) * lerp;
+    this.y += (this.targetY - this.y) * lerp;
   }
 
-  draw(ctx, isNearby) {
-    const aligned = this.isAligned;
-    const glowColor = aligned ? "#fde047" : isNearby || this.hovered ? "#67e8f9" : "#a7f3d0";
+  draw(ctx, isNearby, beamY) {
+    const onBeam = Math.abs(this.y - beamY) < 18;
+    const aligned = this.isAligned && onBeam;
+    const glowColor =
+      this.bumpFlash > 0
+        ? "#fb7185"
+        : aligned
+          ? "#fde047"
+          : isNearby || this.hovered || this.dragging
+            ? "#67e8f9"
+            : "#a7f3d0";
 
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // Subtle brass pedestal line down to the conservatory ledge
-    ctx.save();
-    ctx.strokeStyle = "rgba(180, 130, 56, 0.45)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, this.radius);
-    ctx.lineTo(0, 180);
-    ctx.stroke();
-    ctx.restore();
-
-    // Outer highlight ring when aligned, hovered, or explorer is nearby
-    if (aligned || isNearby || this.hovered) {
-      const pulseAlpha = 0.28 + Math.sin(this.pulse) * 0.14;
+    // Outer highlight ring
+    if (aligned || isNearby || this.hovered || this.dragging || this.bumpFlash > 0) {
+      const pulseAlpha = 0.32 + Math.sin(this.pulse) * 0.14;
       ctx.save();
       ctx.strokeStyle = glowColor;
-      ctx.globalAlpha = pulseAlpha;
+      ctx.globalAlpha = this.bumpFlash > 0 ? 0.75 : pulseAlpha;
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
@@ -73,25 +93,26 @@ class CollimatorNode {
       ctx.restore();
     }
 
-    // Rotate the inner glass lens & pressed-flora specimen
+    // Rotatable lens & pressed flora
     ctx.save();
     ctx.rotate(this.angle);
 
-    // Glass lens disc
     const lensGrad = ctx.createRadialGradient(-6, -6, 2, 0, 0, this.radius);
-    lensGrad.addColorStop(0, "rgba(255, 255, 255, 0.42)");
-    lensGrad.addColorStop(0.7, aligned ? "rgba(254, 240, 138, 0.28)" : "rgba(167, 243, 208, 0.18)");
-    lensGrad.addColorStop(1, "rgba(20, 83, 45, 0.3)");
+    lensGrad.addColorStop(0, "rgba(255, 255, 255, 0.44)");
+    lensGrad.addColorStop(
+      0.7,
+      aligned ? "rgba(254, 240, 138, 0.3)" : "rgba(167, 243, 208, 0.2)"
+    );
+    lensGrad.addColorStop(1, "rgba(20, 83, 45, 0.32)");
     ctx.fillStyle = lensGrad;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Delicate pressed-flora specimen inside the glass
     this.drawPressedFlora(ctx, aligned);
 
-    // Parallel alignment slit/axis line inside lens
-    ctx.strokeStyle = aligned ? "#fde047" : "rgba(226, 252, 245, 0.7)";
+    // Alignment slit line
+    ctx.strokeStyle = aligned ? "#fde047" : "rgba(226, 252, 245, 0.72)";
     ctx.lineWidth = aligned ? 2.6 : 1.6;
     ctx.setLineDash(aligned ? [] : [4, 4]);
     ctx.beginPath();
@@ -100,37 +121,36 @@ class CollimatorNode {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Small brass thumb-tabs on opposite sides to signal rotation
+    // Brass rotation tabs
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
-    ctx.arc(-this.radius, 0, 4, 0, Math.PI * 2);
-    ctx.arc(this.radius, 0, 4, 0, Math.PI * 2);
+    ctx.arc(-this.radius, 0, 3.8, 0, Math.PI * 2);
+    ctx.arc(this.radius, 0, 3.8, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.restore();
 
-    // Brass rim frame
-    ctx.strokeStyle = aligned ? "#fbbf24" : "#b45309";
+    // Brass outer rim
+    ctx.strokeStyle = aligned ? "#fbbf24" : this.bumpFlash > 0 ? "#fb7185" : "#b45309";
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Tiny "E" key prompt when explorer is close to an unaligned node
-    if (isNearby && !aligned) {
+    // Helper prompt when explorer is near or hovering
+    if ((isNearby || this.hovered) && !aligned) {
       ctx.fillStyle = "rgba(11, 32, 29, 0.85)";
       ctx.strokeStyle = "#a7f3d0";
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.roundRect(-26, -this.radius - 26, 52, 18, 6);
+      ctx.roundRect(-34, -this.radius - 24, 68, 17, 6);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = "#fef9c3";
-      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.font = "bold 9.5px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("E / Click", 0, -this.radius - 17);
+      ctx.fillText(onBeam ? "Click / Drag" : "Drag to Rail", 0, -this.radius - 15.5);
     }
 
     ctx.restore();
@@ -144,13 +164,13 @@ class CollimatorNode {
 
     if (this.floraType === "fern") {
       ctx.beginPath();
-      ctx.moveTo(-16, 0);
-      ctx.lineTo(16, 0);
+      ctx.moveTo(-15, 0);
+      ctx.lineTo(15, 0);
       ctx.stroke();
-      for (let i = -10; i <= 10; i += 6) {
+      for (let i = -9; i <= 9; i += 6) {
         ctx.beginPath();
-        ctx.ellipse(i, -6, 3, 5, -0.35, 0, Math.PI * 2);
-        ctx.ellipse(i, 6, 3, 5, 0.35, 0, Math.PI * 2);
+        ctx.ellipse(i, -5.5, 2.8, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(i, 5.5, 2.8, 4.5, 0.35, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (this.floraType === "petal") {
@@ -158,7 +178,7 @@ class CollimatorNode {
         ctx.save();
         ctx.rotate((Math.PI * i) / 2);
         ctx.beginPath();
-        ctx.ellipse(8, 0, 7, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(7.5, 0, 6.5, 3.2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -167,18 +187,17 @@ class CollimatorNode {
         ctx.save();
         ctx.rotate((Math.PI * 2 * i) / 3);
         ctx.beginPath();
-        ctx.arc(7, 0, 5.5, 0, Math.PI * 2);
+        ctx.arc(6.5, 0, 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     } else {
-      // Classic pressed botanical leaf
       ctx.beginPath();
-      ctx.ellipse(0, 0, 15, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 14, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(14, 0);
+      ctx.moveTo(-13, 0);
+      ctx.lineTo(13, 0);
       ctx.stroke();
     }
 
@@ -193,10 +212,20 @@ class CollimatorSystem {
     this.beamY = 235;
     this.emitterX = 36;
     this.receiverX = width - 36;
-    this.rayOffsets = [-12, 0, 12]; // 3 parallel light rays
+    this.rayOffsets = [-12, 0, 12];
+
+    // Permitted horizontal & vertical rail grid coordinates
+    this.colsX = [220, 380, 520, 680];
+    this.rowsY = [155, 235, 315]; // middle row (index 1) is the active beam rail
+    this.beamRow = 1;
+
     this.nodes = [];
     this.allAligned = false;
     this.receiverGlow = 0;
+    this.draggedNode = null;
+    this.dragStartX = 0;
+    this.dragStartY = 0;
+    this.didDrag = false;
   }
 
   setupLevel(level) {
@@ -205,18 +234,125 @@ class CollimatorSystem {
     this.nodes = [];
     this.allAligned = false;
     this.receiverGlow = 0;
+    this.draggedNode = null;
 
-    const spanStart = 220;
-    const spanEnd = this.width - 220;
-    const step = nodeCount > 1 ? (spanEnd - spanStart) / (nodeCount - 1) : 0;
+    // Starting rail positions (some on beam rail, some offset on upper/lower rails)
+    const layouts = [
+      [
+        { col: 1, row: 1, angle: 45 },
+        { col: 2, row: 0, angle: -30 },
+      ],
+      [
+        { col: 0, row: 1, angle: 30 },
+        { col: 1, row: 0, angle: -45 },
+        { col: 3, row: 2, angle: 60 },
+      ],
+      [
+        { col: 0, row: 2, angle: 45 },
+        { col: 1, row: 1, angle: -30 },
+        { col: 2, row: 0, angle: 60 },
+        { col: 3, row: 1, angle: -45 },
+      ],
+    ];
 
-    // Deterministic non-aligned starting angles (multiples of 15°)
-    const startAngles = [45, -30, 60, -45];
-    for (let i = 0; i < nodeCount; i += 1) {
-      const x = spanStart + i * step;
-      const angle = startAngles[i % startAngles.length];
-      this.nodes.push(new CollimatorNode(x, this.beamY, angle, floraTypes[i % floraTypes.length]));
+    const preset = layouts[Math.min(layouts.length - 1, Math.max(0, nodeCount - 2))];
+    for (let i = 0; i < preset.length; i += 1) {
+      const p = preset[i];
+      this.nodes.push(
+        new CollimatorNode(
+          p.col,
+          p.row,
+          this.colsX[p.col],
+          this.rowsY[p.row],
+          p.angle,
+          floraTypes[i % floraTypes.length]
+        )
+      );
     }
+  }
+
+  isOccupied(col, row, excludeNode = null) {
+    return this.nodes.some(
+      (n) => n !== excludeNode && n.col === col && n.row === row
+    );
+  }
+
+  findNearestRailSlot(px, py) {
+    let bestCol = 0;
+    let bestRow = 0;
+    let bestDist = Infinity;
+
+    for (let c = 0; c < this.colsX.length; c += 1) {
+      for (let r = 0; r < this.rowsY.length; r += 1) {
+        const d = Math.hypot(px - this.colsX[c], py - this.rowsY[r]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestCol = c;
+          bestRow = r;
+        }
+      }
+    }
+    return { col: bestCol, row: bestRow, dist: bestDist };
+  }
+
+  tryMoveNode(node, col, row) {
+    if (col === node.col && row === node.row) return false;
+    if (this.isOccupied(col, row, node)) {
+      node.bumpFlash = 1;
+      return false;
+    }
+    node.setGridTarget(col, row, this.colsX[col], this.rowsY[row]);
+    this.checkAlignment();
+    return true;
+  }
+
+  startDrag(px, py) {
+    for (const node of this.nodes) {
+      if (node.containsPoint(px, py)) {
+        this.draggedNode = node;
+        node.dragging = true;
+        this.dragStartX = px;
+        this.dragStartY = py;
+        this.didDrag = false;
+        return node;
+      }
+    }
+    return null;
+  }
+
+  moveDrag(px, py) {
+    this.updateHover(px, py);
+    if (!this.draggedNode) return null;
+
+    if (Math.hypot(px - this.dragStartX, py - this.dragStartY) > 10) {
+      this.didDrag = true;
+    }
+
+    if (this.didDrag) {
+      const slot = this.findNearestRailSlot(px, py);
+      if (slot.dist < 58) {
+        this.tryMoveNode(this.draggedNode, slot.col, slot.row);
+      }
+    }
+    return this.draggedNode;
+  }
+
+  endDrag(px, py) {
+    if (!this.draggedNode) return { node: null, rotated: false, moved: false };
+    const node = this.draggedNode;
+    node.dragging = false;
+    this.draggedNode = null;
+
+    if (!this.didDrag) {
+      // Short click rotates the node
+      node.rotate(15);
+      this.checkAlignment();
+      return { node, rotated: true, moved: false };
+    }
+
+    const slot = this.findNearestRailSlot(px, py);
+    const moved = this.tryMoveNode(node, slot.col, slot.row);
+    return { node, rotated: false, moved };
   }
 
   getNearestNode(px, py, maxDistance = 68) {
@@ -260,11 +396,13 @@ class CollimatorSystem {
   }
 
   checkAlignment() {
-    this.allAligned = this.nodes.length > 0 && this.nodes.every((n) => n.isAligned);
+    this.allAligned =
+      this.nodes.length > 0 &&
+      this.nodes.every((n) => n.row === this.beamRow && n.isAligned);
   }
 
   get alignedCount() {
-    return this.nodes.filter((n) => n.isAligned).length;
+    return this.nodes.filter((n) => n.row === this.beamRow && n.isAligned).length;
   }
 
   update(dt) {
@@ -277,21 +415,78 @@ class CollimatorSystem {
   }
 
   draw(ctx, playerX, playerY) {
+    this.drawRails(ctx);
     this.drawEmitter(ctx);
     this.drawParallelRays(ctx);
     this.drawReceiver(ctx);
 
     const nearest = this.getNearestNode(playerX, playerY);
     for (const node of this.nodes) {
-      node.draw(ctx, node === nearest);
+      node.draw(ctx, node === nearest, this.beamY);
     }
+  }
+
+  drawRails(ctx) {
+    const leftX = this.colsX[0] - 40;
+    const rightX = this.colsX[this.colsX.length - 1] + 40;
+    const topY = this.rowsY[0] - 24;
+    const bottomY = this.rowsY[this.rowsY.length - 1] + 24;
+
+    ctx.save();
+
+    // Horizontal brass rails
+    for (let r = 0; r < this.rowsY.length; r += 1) {
+      const y = this.rowsY[r];
+      ctx.strokeStyle =
+        r === this.beamRow ? "rgba(251, 191, 36, 0.5)" : "rgba(180, 130, 56, 0.36)";
+      ctx.lineWidth = r === this.beamRow ? 5 : 4;
+      ctx.beginPath();
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+      ctx.stroke();
+
+      // Subtle rail highlight
+      ctx.strokeStyle = "rgba(254, 249, 195, 0.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(leftX, y - 1);
+      ctx.lineTo(rightX, y - 1);
+      ctx.stroke();
+    }
+
+    // Vertical brass rails
+    for (const x of this.colsX) {
+      ctx.strokeStyle = "rgba(180, 130, 56, 0.38)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, topY);
+      ctx.lineTo(x, bottomY);
+      ctx.stroke();
+    }
+
+    // Intersection mounting brackets (permitted rail positions)
+    for (let c = 0; c < this.colsX.length; c += 1) {
+      for (let r = 0; r < this.rowsY.length; r += 1) {
+        const x = this.colsX[c];
+        const y = this.rowsY[r];
+        ctx.fillStyle =
+          r === this.beamRow ? "rgba(253, 224, 71, 0.5)" : "rgba(167, 243, 208, 0.35)";
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(120, 53, 15, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
   }
 
   drawEmitter(ctx) {
     ctx.save();
     ctx.translate(this.emitterX, this.beamY);
 
-    // Brass housing mounted on left glass wall
     ctx.fillStyle = "#b45309";
     ctx.beginPath();
     ctx.roundRect(-22, -30, 34, 60, 8);
@@ -300,7 +495,6 @@ class CollimatorSystem {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Glowing sunlit aperture
     ctx.shadowColor = "#fef08a";
     ctx.shadowBlur = 18;
     ctx.fillStyle = "#fef9c3";
@@ -310,7 +504,9 @@ class CollimatorSystem {
 
   drawParallelRays(ctx) {
     ctx.save();
-    const sorted = [...this.nodes].sort((a, b) => a.x - b.x);
+    const beamNodes = this.nodes
+      .filter((n) => Math.abs(n.y - this.beamY) < 18)
+      .sort((a, b) => a.x - b.x);
 
     for (const offsetY of this.rayOffsets) {
       const startY = this.beamY + offsetY;
@@ -321,10 +517,9 @@ class CollimatorSystem {
       ctx.beginPath();
       ctx.moveTo(currX, currY);
 
-      for (const node of sorted) {
+      for (const node of beamNodes) {
         ctx.lineTo(node.x, currY);
         if (!node.isAligned) {
-          // Deflect ray proportionally to node misalignment
           const slope = Math.tan(node.normalizedDiff) * 0.85;
           const endX = this.receiverX - 10;
           const endY = currY + (endX - node.x) * slope;
@@ -341,7 +536,7 @@ class CollimatorSystem {
 
       if (!deflected) {
         ctx.lineTo(this.receiverX - 10, currY);
-        this.strokeRay(ctx, "#fef08a", 0.92);
+        this.strokeRay(ctx, this.allAligned ? "#fef08a" : "#bae6fd", this.allAligned ? 0.95 : 0.72);
       }
     }
 
@@ -357,7 +552,6 @@ class CollimatorSystem {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Crisp bright center core
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 1;
@@ -370,7 +564,6 @@ class CollimatorSystem {
     ctx.save();
     ctx.translate(this.receiverX, this.beamY);
 
-    // Outer radiant aura when all parallel rays connect
     if (this.receiverGlow > 0.05) {
       ctx.save();
       ctx.globalAlpha = this.receiverGlow * 0.65;
@@ -383,7 +576,6 @@ class CollimatorSystem {
       ctx.restore();
     }
 
-    // Brass receiver frame
     ctx.fillStyle = "#78350f";
     ctx.beginPath();
     ctx.roundRect(-12, -32, 34, 64, 8);
@@ -392,7 +584,6 @@ class CollimatorSystem {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Crystal prism lens
     ctx.fillStyle = active ? "#fde047" : "rgba(167, 243, 208, 0.35)";
     ctx.beginPath();
     ctx.moveTo(-16, -22);
