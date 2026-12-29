@@ -12,8 +12,22 @@ class Game {
 
     this.input = new InputHandler();
     this.input.onPauseToggle = () => this.togglePause();
+    this.input.onRotateCW = () => this.rotateNearestNode(15);
+    this.input.onRotateCCW = () => this.rotateNearestNode(-15);
+
+    this.collimator = new CollimatorSystem(this.width, this.height);
+    this.collimator.setupLevel(1);
+    this.alignCelebrated = false;
 
     this.player = new Player(130, this.height * 0.48);
+
+    // Allow clicking / right-clicking directly on collimator nodes
+    this.canvas.addEventListener("click", (event) => this.handleCanvasClick(event, 15));
+    this.canvas.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      this.handleCanvasClick(event, -15);
+    });
+    this.canvas.addEventListener("mousemove", (event) => this.handleCanvasMove(event));
 
     this.state = "start"; // "start" | "playing" | "paused" | "gameover"
     this.score = 0;
@@ -80,6 +94,8 @@ class Game {
     this.particles = [];
     this.orbTimer = 0.5;
     this.hazardTimer = 0.9;
+    this.alignCelebrated = false;
+    this.collimator.setupLevel(startingLevel);
     this.player.reset(130, this.height * 0.48);
 
     this.setState("playing");
@@ -88,6 +104,57 @@ class Game {
     this.lastTime = performance.now();
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.rafId = requestAnimationFrame((now) => this.loop(now));
+  }
+
+  getCanvasCoords(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.width / rect.width;
+    const scaleY = this.height / rect.height;
+    return {
+      x: (event.clientX - rect.left) * scaleX,
+      y: (event.clientY - rect.top) * scaleY,
+    };
+  }
+
+  handleCanvasClick(event, stepDeg) {
+    if (this.state !== "playing") return;
+    const pos = this.getCanvasCoords(event);
+    const node = this.collimator.rotateAtPoint(pos.x, pos.y, stepDeg);
+    if (node) {
+      this.spawnBurst(node.x, node.y, node.isAligned ? "#fde047" : "#67e8f9", 8);
+      this.checkCollimatorBonus();
+    }
+  }
+
+  handleCanvasMove(event) {
+    if (this.state !== "playing") return;
+    const pos = this.getCanvasCoords(event);
+    this.collimator.updateHover(pos.x, pos.y);
+  }
+
+  rotateNearestNode(stepDeg) {
+    if (this.state !== "playing") return;
+    const node = this.collimator.rotateNearest(this.player.x, this.player.y, stepDeg);
+    if (node) {
+      this.spawnBurst(node.x, node.y, node.isAligned ? "#fde047" : "#67e8f9", 8);
+      this.checkCollimatorBonus();
+    }
+  }
+
+  checkCollimatorBonus() {
+    if (this.collimator.allAligned && !this.alignCelebrated) {
+      this.alignCelebrated = true;
+      this.score += 50;
+      if (this.score > this.highScore) {
+        this.highScore = this.score;
+        this.saveHighScore();
+      }
+      this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#fde047", 24);
+      this.spawnBurst(this.collimator.receiverX - 8, this.collimator.beamY, "#34d399", 16);
+      this.updateHUD();
+    } else if (!this.collimator.allAligned) {
+      this.alignCelebrated = false;
+    }
   }
 
   openMenu() {
@@ -151,8 +218,9 @@ class Game {
       if (m.y > this.height - 90) m.y = 20;
     }
 
-    // Update player
+    // Update player & collimator nodes
     this.player.update(dt, this.input, this.width, this.height);
+    this.collimator.update(dt);
 
     // Difficulty scales with starting level + blossoms gathered
     this.level = (this.baseLevel || 1) + Math.floor(this.score / 100);
@@ -269,6 +337,9 @@ class Game {
     this.drawMotes(ctx);
     this.drawBackgroundFoliage(ctx);
 
+    // Pressed-flora collimator mechanism & parallel light rays
+    this.collimator.draw(ctx, this.player.x, this.player.y);
+
     // Game entities
     for (const orb of this.orbs) orb.draw(ctx);
     for (const hazard of this.hazards) hazard.draw(ctx);
@@ -278,7 +349,35 @@ class Game {
     // Foreground pots, flowers, glass reflections, and warm frame
     this.drawConservatoryFloorAndPlants(ctx);
     this.drawGlassReflections(ctx);
+    this.drawCollimatorBadge(ctx);
     this.drawFrameHighlight(ctx);
+  }
+
+  drawCollimatorBadge(ctx) {
+    if (this.state !== "playing") return;
+    const aligned = this.collimator.alignedCount;
+    const total = this.collimator.nodes.length;
+    const done = this.collimator.allAligned;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 32, 29, 0.78)";
+    ctx.strokeStyle = done ? "#fde047" : "rgba(167, 243, 208, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(this.width / 2 - 96, 14, 192, 28, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = done ? "#fef08a" : "#d1fae5";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      done ? "Collimator Aligned! (+50)" : `Nodes Aligned: ${aligned} / ${total}`,
+      this.width / 2,
+      28
+    );
+    ctx.restore();
   }
 
   drawBotanicalLabInterior(ctx) {

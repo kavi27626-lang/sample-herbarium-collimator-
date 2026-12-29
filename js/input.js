@@ -5,6 +5,8 @@ class InputHandler {
   constructor() {
     this.keys = new Set();
     this.onPauseToggle = null;
+    this.onRotateCW = null;
+    this.onRotateCCW = null;
 
     window.addEventListener("keydown", (event) => this.handleKeyDown(event));
     window.addEventListener("keyup", (event) => this.handleKeyUp(event));
@@ -23,6 +25,20 @@ class InputHandler {
     if ((code === "KeyP" || code === "Escape") && !event.repeat) {
       if (typeof this.onPauseToggle === "function") {
         this.onPauseToggle();
+      }
+      return;
+    }
+
+    if ((code === "KeyE" || code === "Space") && !event.repeat) {
+      if (typeof this.onRotateCW === "function") {
+        this.onRotateCW();
+      }
+      return;
+    }
+
+    if (code === "KeyQ" && !event.repeat) {
+      if (typeof this.onRotateCCW === "function") {
+        this.onRotateCCW();
       }
       return;
     }
