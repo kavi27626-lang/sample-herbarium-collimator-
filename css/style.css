@@ -352,6 +352,37 @@ kbd {
   color: #fda4af;
 }
 
+@media (max-width: 640px) {
+  body {
+    padding: 6px;
+  }
+
+  .hud {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .hud-objective {
+    grid-column: span 3;
+    order: 2;
+  }
+
+  .hud-value {
+    font-size: 1rem;
+  }
+
+  .level-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-instructions {
+    font-size: 0.7rem;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+}
+
 .level-num {
   font-size: 0.72rem;
   font-weight: 700;

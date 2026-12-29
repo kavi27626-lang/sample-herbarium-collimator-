@@ -98,6 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Pause & Game Over buttons
   document.getElementById("resume-btn").addEventListener("click", () => game.togglePause());
+  document.getElementById("pause-restart-btn").addEventListener("click", () => game.start(game.baseLevel || 1));
   document.getElementById("pause-menu-btn").addEventListener("click", () => game.openMenu());
   document.getElementById("restart-btn").addEventListener("click", () => game.start(game.baseLevel || 1));
   document.getElementById("gameover-menu-btn").addEventListener("click", () => game.openMenu());

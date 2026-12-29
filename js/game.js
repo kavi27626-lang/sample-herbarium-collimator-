@@ -44,6 +44,40 @@ class Game {
       this.handleCanvasClick(event, -15);
     });
 
+    // Touch controls for mobile phones & tablets (tap to rotate, drag to slide)
+    this.canvas.addEventListener("touchstart", (event) => {
+      if (this.state !== "playing" || event.touches.length === 0) return;
+      event.preventDefault();
+      const pos = this.getCanvasCoords(event.touches[0]);
+      this.collimator.startDrag(pos.x, pos.y);
+    }, { passive: false });
+    this.canvas.addEventListener("touchmove", (event) => {
+      if (this.state !== "playing" || event.touches.length === 0) return;
+      event.preventDefault();
+      const pos = this.getCanvasCoords(event.touches[0]);
+      this.collimator.moveDrag(pos.x, pos.y);
+    }, { passive: false });
+    this.canvas.addEventListener("touchend", (event) => {
+      if (this.state !== "playing") return;
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+      const pos = this.getCanvasCoords(touch);
+      const result = this.collimator.endDrag(pos.x, pos.y);
+      if (result.node && (result.rotated || result.moved)) {
+        if (this.audio) {
+          if (result.rotated) this.audio.playRotate();
+          else this.audio.playSlide();
+        }
+        this.spawnBurst(
+          result.node.targetX,
+          result.node.targetY,
+          result.node.isAligned ? "#fde047" : "#67e8f9",
+          8
+        );
+        this.checkCollimatorBonus();
+      }
+    });
+
     this.state = "start"; // "start" | "playing" | "paused" | "gameover"
     this.score = 0;
     this.highScore = this.loadHighScore();
