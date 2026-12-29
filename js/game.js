@@ -265,7 +265,10 @@ class Game {
     // Update player & collimator nodes
     this.player.update(dt, this.input, this.width, this.height);
     this.collimator.update(dt);
-    this.updateSporeDrift(dt);
+    // Keep Level 1 calm as a controlled tutorial room (no contamination drift)
+    if ((this.baseLevel || 1) > 1) {
+      this.updateSporeDrift(dt);
+    }
     this.updateHUD();
 
     // Difficulty scales with starting level + blossoms gathered
@@ -282,25 +285,27 @@ class Game {
       this.orbTimer = CONFIG.SPAWN.ORB_INTERVAL;
     }
 
-    // Spawn thorny spores
-    this.hazardTimer -= dt;
-    if (this.hazardTimer <= 0) {
-      const radius =
-        CONFIG.HAZARD.MIN_RADIUS +
-        Math.random() * (CONFIG.HAZARD.MAX_RADIUS - CONFIG.HAZARD.MIN_RADIUS);
-      const y = radius + 46 + Math.random() * (this.height - radius - 140);
-      this.hazards.push(
-        new Hazard(
-          this.width + radius + 12,
-          y,
-          radius,
-          CONFIG.HAZARD.BASE_SPEED + speedBoost
-        )
-      );
-      this.hazardTimer = Math.max(
-        CONFIG.SPAWN.MIN_HAZARD_INTERVAL,
-        CONFIG.SPAWN.HAZARD_INTERVAL - (this.level - 1) * 0.07
-      );
+    // Spawn thorny spores (disabled in Level 1 tutorial room for beginners)
+    if ((this.baseLevel || 1) > 1) {
+      this.hazardTimer -= dt;
+      if (this.hazardTimer <= 0) {
+        const radius =
+          CONFIG.HAZARD.MIN_RADIUS +
+          Math.random() * (CONFIG.HAZARD.MAX_RADIUS - CONFIG.HAZARD.MIN_RADIUS);
+        const y = radius + 46 + Math.random() * (this.height - radius - 140);
+        this.hazards.push(
+          new Hazard(
+            this.width + radius + 12,
+            y,
+            radius,
+            CONFIG.HAZARD.BASE_SPEED + speedBoost
+          )
+        );
+        this.hazardTimer = Math.max(
+          CONFIG.SPAWN.MIN_HAZARD_INTERVAL,
+          CONFIG.SPAWN.HAZARD_INTERVAL - (this.level - 1) * 0.07
+        );
+      }
     }
 
     // Update blossoms & check collection
@@ -558,6 +563,37 @@ class Game {
       28
     );
     ctx.restore();
+
+    // Friendly step-by-step tutorial banner on Level 1
+    if ((this.baseLevel || 1) === 1 && !done && this.collimator.nodes.length >= 2) {
+      const n1 = this.collimator.nodes[0];
+      const n2 = this.collimator.nodes[1];
+      let hint = "";
+      if (!n1.isAligned) {
+        hint = "Tutorial: Click the (+) node (or press E) to rotate it onto the light rays.";
+      } else if (n2.row !== this.collimator.beamRow) {
+        hint = "Tutorial: Drag the (−) node down onto the golden middle rail!";
+      } else {
+        hint = "Tutorial: Align both nodes horizontally so the rays reach all 3 apertures.";
+      }
+
+      ctx.save();
+      ctx.font = "bold 11.5px system-ui, sans-serif";
+      const hw = ctx.measureText(hint).width + 26;
+      ctx.fillStyle = "rgba(15, 58, 50, 0.9)";
+      ctx.strokeStyle = "#6ee7b7";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(this.width / 2 - hw / 2, 48, hw, 24, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ecfdf5";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(hint, this.width / 2, 60);
+      ctx.restore();
+    }
   }
 
   drawBotanicalLabInterior(ctx) {

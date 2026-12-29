@@ -275,11 +275,13 @@ class CollimatorSystem {
     this.draggedNode = null;
     this.selectedNode = null;
 
-    // Starting rail positions with alternating positive (+) and negative (-) charges
+    // Level 1 is a gentle tutorial room:
+    // - Node 1 (+) is already on the beam rail, just 15° off (1 click/E rotates it)
+    // - Node 2 (-) is already aligned at 0°, just 1 rail above (1 drag down places it)
     const layouts = [
       [
-        { col: 1, row: 1, angle: 45, charge: "+" },
-        { col: 2, row: 0, angle: -30, charge: "-" },
+        { col: 1, row: 1, angle: 15, charge: "+" },
+        { col: 2, row: 0, angle: 0, charge: "-" },
       ],
       [
         { col: 0, row: 1, angle: 30, charge: "+" },
