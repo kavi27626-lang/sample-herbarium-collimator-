@@ -9,7 +9,7 @@
  * - Standing near a node and pressing E / Space / Q also rotates it.
  */
 class CollimatorNode {
-  constructor(col, row, x, y, initialAngleDeg, floraType) {
+  constructor(col, row, x, y, initialAngleDeg, floraType, charge = "+") {
     this.col = col;
     this.row = row;
     this.x = x;
@@ -21,6 +21,7 @@ class CollimatorNode {
     this.targetAngle = 0; // Horizontal parallel ray axis
     this.tolerance = (11 * Math.PI) / 180;
     this.floraType = floraType;
+    this.charge = charge; // "+" (positive) or "-" (negative)
     this.hovered = false;
     this.dragging = false;
     this.bumpFlash = 0;
@@ -136,6 +137,25 @@ class CollimatorNode {
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Positive (+) / Negative (-) charge badge on top-right rim
+    const isPos = this.charge === "+";
+    ctx.save();
+    ctx.translate(this.radius * 0.72, -this.radius * 0.72);
+    ctx.fillStyle = isPos ? "#ea580c" : "#0284c7";
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fffbeb";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isPos ? "+" : "−", 0, 0.5);
+    ctx.restore();
+
     // Helper prompt when explorer is near or hovering
     if ((isNearby || this.hovered) && !aligned) {
       ctx.fillStyle = "rgba(11, 32, 29, 0.85)";
@@ -236,22 +256,22 @@ class CollimatorSystem {
     this.receiverGlow = 0;
     this.draggedNode = null;
 
-    // Starting rail positions (some on beam rail, some offset on upper/lower rails)
+    // Starting rail positions with alternating positive (+) and negative (-) charges
     const layouts = [
       [
-        { col: 1, row: 1, angle: 45 },
-        { col: 2, row: 0, angle: -30 },
+        { col: 1, row: 1, angle: 45, charge: "+" },
+        { col: 2, row: 0, angle: -30, charge: "-" },
       ],
       [
-        { col: 0, row: 1, angle: 30 },
-        { col: 1, row: 0, angle: -45 },
-        { col: 3, row: 2, angle: 60 },
+        { col: 0, row: 1, angle: 30, charge: "+" },
+        { col: 1, row: 0, angle: -45, charge: "-" },
+        { col: 3, row: 2, angle: 60, charge: "+" },
       ],
       [
-        { col: 0, row: 2, angle: 45 },
-        { col: 1, row: 1, angle: -30 },
-        { col: 2, row: 0, angle: 60 },
-        { col: 3, row: 1, angle: -45 },
+        { col: 0, row: 2, angle: 45, charge: "+" },
+        { col: 1, row: 1, angle: -30, charge: "-" },
+        { col: 2, row: 0, angle: 60, charge: "+" },
+        { col: 3, row: 1, angle: -45, charge: "-" },
       ],
     ];
 
@@ -265,7 +285,8 @@ class CollimatorSystem {
           this.colsX[p.col],
           this.rowsY[p.row],
           p.angle,
-          floraTypes[i % floraTypes.length]
+          floraTypes[i % floraTypes.length],
+          p.charge
         )
       );
     }
@@ -295,9 +316,20 @@ class CollimatorSystem {
     return { col: bestCol, row: bestRow, dist: bestDist };
   }
 
+  hasChargeConflict(node, col, row) {
+    return this.nodes.some((other) => {
+      if (other === node || other.charge !== node.charge) return false;
+      // Prevent identical charges from sharing the same vertical rail
+      if (other.col === col) return true;
+      // Prevent identical charges from sharing the same non-beam horizontal rail
+      if (row !== this.beamRow && other.row === row) return true;
+      return false;
+    });
+  }
+
   tryMoveNode(node, col, row) {
     if (col === node.col && row === node.row) return false;
-    if (this.isOccupied(col, row, node)) {
+    if (this.isOccupied(col, row, node) || this.hasChargeConflict(node, col, row)) {
       node.bumpFlash = 1;
       return false;
     }
